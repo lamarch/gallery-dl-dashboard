@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import fbset %}
+{% from "_macros.html" import hostnote, fbset %}
 {% block title %}Album names · fb-dl{% endblock %}
 {% block content %}
 <h2>Album names</h2>
@@ -26,7 +26,7 @@
 <details class="alert {{ 'warn' if ns.todo else 'info' }}" {% if ns.todo %}open{% endif %}>
   <summary><b>{{ ns.todo }}</b> of {{ chosen|length }} album folder(s) whose <code>.albumprops</code> must be (re)written to apply the names{% if ns.foreign %} · {{ ns.foreign }} with a .albumprops not written by this tool (left untouched){% endif %}</summary>
   <ol class="small">
-    <li>Preview (writes nothing), from your compose folder:<pre class="cmd">{{ albumprops_cmd(False) }}</pre></li>
+    <li>Preview (writes nothing), from your compose folder:<pre class="cmd">{{ albumprops_cmd(False) }}</pre>{{ hostnote() }}</li>
     <li>Apply (only <code>.albumprops</code> files are written):<pre class="cmd">{{ albumprops_cmd(True) }}</pre>
       <span class="muted">Run it as the user that owns the downloads (the uid gallery-dl runs as, usually 1000), not with sudo, so the new files have the same owner as the photos.</span></li>
     <li>immich-folder-album-creator: set <code>READ_ALBUM_PROPERTIES=1</code>. It finds albums by name: an album that already exists under its old name gets a second album next to it.

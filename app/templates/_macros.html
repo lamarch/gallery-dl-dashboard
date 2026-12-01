@@ -41,3 +41,8 @@
 <div class="bar {{ cls }}{{ ' over' if value and value > total }}" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total|round|int }}" aria-valuenow="{{ (value or 0)|round|int }}" title="{{ label ~ ': ' if label }}{{ (value or 0)|round|int }} / {{ total|round|int }} ({{ pct|round|int }} %)"><i style="width:{{ pct|round(1) }}%"></i></div>
 {%- endif -%}
 {%- endmacro %}
+
+{% macro hostnote() -%}
+<div class="small muted">Run from your compose folder. Host paths assume the folder mounted as <code>/downloads</code> is
+<code>{{ host_downloads }}</code> there; if not, set <code>HOST_DOWNLOADS_DIR</code> on the webui service (e.g. <code>"./my-downloads"</code>).</div>
+{%- endmacro %}

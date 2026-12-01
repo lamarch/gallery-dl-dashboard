@@ -291,6 +291,7 @@ def album_title(set_id, fallback=None):
     return FBSTORE.titles().get(set_id) or fallback or set_id
 
 
+templates.env.globals.update(host_downloads=CFG["host_downloads"])
 templates.env.globals.update(fixorder_cmd=fixorder_cmd, albumprops_cmd=albumprops_cmd,
                              static_url=static_url, album_title=album_title)
 templates.env.globals.update(base=CFG["base"], END_REASONS=END_REASONS, decode_exit=decode_exit,
