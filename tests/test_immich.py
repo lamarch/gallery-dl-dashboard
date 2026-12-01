@@ -101,6 +101,12 @@ def keyfile(tmp_path):
     return str(p)
 
 
+def test_guess_prefix():
+    assert immich.guess_prefix("/ext/facebook/Acc/Trip (a.1)/f.jpg") == "/ext/facebook/"
+    assert immich.guess_prefix("/ext/Trip (a.1)/f.jpg") is None        # imported at the account level
+    assert immich.guess_prefix("/photos/IMG_1.jpg") is None
+
+
 def test_read_key_refuses_readable_files(tmp_path, keyfile):
     assert immich.read_key(keyfile) == KEY
     os.chmod(keyfile, 0o644)

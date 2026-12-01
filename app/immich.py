@@ -130,9 +130,12 @@ def fetch_assets(api: Api, prefix: Optional[str]) -> tuple[list, str]:
 
 
 def guess_prefix(path: str) -> Optional[str]:
-    """'/x/facebook/Account/Album (a.1)/f.jpg' -> '/x/facebook/'"""
+    """'/x/facebook/Account/Album (a.1)/f.jpg' -> '/x/facebook/' (the folder
+    holding the accounts). None when that would be the whole disk, e.g. an
+    external library imported at the account level ('/x/Album (a.1)/f.jpg'):
+    the whole library is then read."""
     parts = path.replace("\\", "/").split("/")
-    if len(parts) >= 4 and SID_DIR.search(parts[-2]):
+    if len(parts) >= 5 and SID_DIR.search(parts[-2]) and any(parts[:-3]):
         return "/".join(parts[:-3]) + "/"
     return None
 
