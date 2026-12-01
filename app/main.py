@@ -52,6 +52,8 @@ CFG = {
     "immich_url": os.environ.get("IMMICH_URL", ""),
     "immich_key_file": os.environ.get("IMMICH_API_KEY_FILE", "/run/secrets/immich_api_key"),
     "immich_every": float(os.environ.get("IMMICH_REFRESH_SECONDS", "1800")),
+    "host_immich_url": os.environ.get("HOST_IMMICH_URL") or os.environ.get("IMMICH_URL", ""),
+    "host_immich_key": os.environ.get("HOST_IMMICH_KEY_FILE", "./immich-delete.key"),
 }
 
 
@@ -730,6 +732,20 @@ def immich_page(request: Request, show: str = "issues"):
         rows = [r for r in rows if r.severity != "ok"]
     return templates.TemplateResponse(request, "immich.html", ctx(
         request, w=IMMICH, rep=rep, rows=rows, show=show, cfg=CFG, page="immich"))
+
+
+def delete_albums_cmd(ids: list, write: bool) -> str:
+    """Ready-to-paste tools/delete_immich_albums.py command (dry run unless writing)."""
+    import shlex
+    args = ["python3", f"{CFG['host_tools'].rstrip('/')}/delete_immich_albums.py",
+            "--url", CFG["host_immich_url"] or "https://YOUR-IMMICH", "--api-key-file", CFG["host_immich_key"]]
+    args += list(ids)
+    if write:
+        args.append("--write")
+    return " ".join(shlex.quote(a) for a in args)
+
+
+templates.env.globals.update(delete_albums_cmd=delete_albums_cmd)
 
 
 @app.post("/immich/refresh")

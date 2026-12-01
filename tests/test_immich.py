@@ -58,6 +58,9 @@ class Fake(BaseHTTPRequestHandler):
             return self._send(401, {})
         if self.path == "/api/albums":
             return self._send(200, ALBUMS)
+        if self.path.startswith("/api/albums/"):
+            a = next((a for a in ALBUMS if a["id"] == self.path.rsplit("/", 1)[1]), None)
+            return self._send(200 if a else 404, a or {})
         if self.path.startswith("/api/assets/"):
             a = next((a for a in ASSETS if a["id"] == self.path.rsplit("/", 1)[1]), None)
             return self._send(200 if a else 404, a or {})
@@ -211,3 +214,25 @@ def test_page(tmp_path, monkeypatch, server, keyfile):
         assert "1 photo(s) on disk not in Immich" in html and "13" in html
         assert KEY not in html
         assert c.post("/immich/refresh", headers={"origin": "https://evil.example"}).status_code == 403
+
+
+def test_outdated_albums_and_delete_tool(server, keyfile, capsys):
+    w = immich.ImmichWatcher(server, keyfile)
+    w.refresh()
+    disk = {"a.1": _disk("Trip (a.1)", ["11", "12"]), "a.3": _disk("Old (a.3)", ["31"]),
+            "a.4": _disk("Dup (a.4)", ["41"])}
+    rep = immich.build_report(w.snap, disk, {"a.1": ("Summer trip", ""), "a.3": ("Old", ""), "a.4": ("Dup", "")})
+    assert sorted(a["id"] for _, a, _ in rep.outdated) == ["u3", "u4b"]      # u1 and u4a are fine
+    sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+    import delete_immich_albums as tool
+    ids = ["00000000-0000-0000-0000-000000000003"]
+    ALBUMS.append({"id": ids[0], "albumName": "Acc Old (a.3)", "assetCount": 1})
+    try:
+        Fake.seen = []
+        assert tool.main(["--url", server, "--api-key-file", keyfile] + ids) == 0
+        assert "would delete “Acc Old (a.3)” (1 photos)" in capsys.readouterr().out
+        assert all(c[0] == "GET" for c in Fake.seen)                          # dry run: reads only
+        with pytest.raises(SystemExit):
+            tool.main(["--url", server, "--api-key-file", keyfile, "../etc"])  # not an album ID
+    finally:
+        ALBUMS.pop()

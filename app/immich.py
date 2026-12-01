@@ -264,6 +264,7 @@ class Report:
     rows: list
     unlinked: list          # Immich albums not linked to any folder: [{"name","count"}]
     totals: dict
+    outdated: list = field(default_factory=list)   # [(set_id, album, expected)]: name != expected
 
     def counts(self) -> dict:
         c = {}
@@ -346,4 +347,5 @@ def build_report(snap: Snapshot, disk_albums: dict, chosen: dict, want_order: st
     totals = {"disk": sum(r.disk for r in rows), "immich": sum(r.immich for r in rows),
               "albums": sum(len(r.albums) for r in rows), "folders": len(rows),
               "assets_seen": len(snap.assets), "immich_albums": len(snap.albums)}
-    return Report(rows, sorted(unlinked, key=lambda x: _norm(x["name"])), totals)
+    outdated = [(r.set_id, a, r.expected) for r in rows for a in r.albums if _norm(a["name"]) != _norm(r.expected)]
+    return Report(rows, sorted(unlinked, key=lambda x: _norm(x["name"])), totals, outdated)

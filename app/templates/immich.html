@@ -61,6 +61,24 @@ secrets:
   </div>
 </div>
 
+{% if rep.outdated %}{% set ids = rep.outdated|map(attribute=1)|map(attribute='id')|list %}
+<details class="alert warn" open>
+  <summary><b>{{ rep.outdated|length }}</b> Immich album(s) not under the expected name: delete them, the album creator makes them again</summary>
+  <p class="small">immich-folder-album-creator never renames an album (it finds albums by name, and by default only
+    looks at photos that are in no album). Delete these albums (<b>their photos are kept</b>), then let it run: it creates
+    them again under the name from <code>.albumprops</code>. Write the <code>.albumprops</code> first (Names tab).</p>
+  <ul class="small">{% for sid, a, exp in rep.outdated %}<li><bdi dir="auto">{{ a.name }}</bdi> <span class="muted">({{ a.count if a.count is not none else '?' }} photos)</span> → <bdi dir="auto">{{ exp }}</bdi> <span class="muted">· {{ sid }}</span></li>{% endfor %}</ul>
+  <ol class="small">
+    <li>Preview (deletes nothing):<pre class="cmd">{{ delete_albums_cmd(ids, False) }}</pre>
+      <div class="small muted">Run from your compose folder, with an Immich API key that has <code>album.read</code> and <code>album.delete</code>
+        in a mode-600 file (here <code>{{ cfg.host_immich_key }}</code>: <code>HOST_IMMICH_KEY_FILE</code>; URL: <code>HOST_IMMICH_URL</code>).
+        Not the dashboard's read-only key.</div></li>
+    <li>Delete:<pre class="cmd">{{ delete_albums_cmd(ids, True) }}</pre></li>
+    <li>Run the album creator, then <b>Refresh now</b> here.</li>
+  </ol>
+</details>
+{% endif %}
+
 <div class="toolbar">
   <h3>Albums</h3>
   <span class="small">{% if show == 'all' %}<a href="{{ base }}/immich">only those with something to look at</a>{% else %}<a href="{{ base }}/immich?show=all">show all {{ t.folders }}</a>{% endif %}</span>

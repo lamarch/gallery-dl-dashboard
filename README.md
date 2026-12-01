@@ -76,7 +76,10 @@ missing**.
   photos still in Immich but gone from disk, no album yet, an album with the
   old name instead of the expected one (`.albumprops` not applied), several
   albums for one folder, an album missing photos, newest-first order; plus
-  the Immich albums not linked to any folder. Only reads: it lists albums and
+  the Immich albums not linked to any folder. Albums not under their
+  expected name (the album creator never renames) come with a ready
+  command for `tools/delete_immich_albums.py` (dry run by default, deletes
+  only those album IDs, never photos) so the album creator makes them again. Only reads: it lists albums and
   searches assets, never writes. Set `IMMICH_URL` and give the key as a
   Docker secret (`IMMICH_API_KEY_FILE`, default
   `/run/secrets/immich_api_key`, a mode-600 file with only the `album.read`
@@ -119,6 +122,7 @@ Dockerfile            builds the dashboard image (only app/ goes in, see .docker
 tests/                pytest suite, fake-log generator, demo builder
 tools/seed_archive.py fill a gallery-dl download archive from files already on disk
 tools/apply_albumprops.py write .albumprops (override_name) from album-names.tsv
+tools/delete_immich_albums.py deletes given Immich albums by ID (photos kept), dry run by default
 tools/fix_order.py    sets mtime + EXIF date of each photo in album order (needs exiftool)
 deploy/               example compose.yml and gallery-dl.conf
 ```
@@ -200,6 +204,8 @@ fbdl.example.com {
 | `FIXORDER_TZ` | `DISPLAY_TZ` | the `--tz` you run fix_order.py with (a different one rewrites every EXIF) |
 | `FIXORDER_STEP` | `1` | the `--step` you run fix_order.py with |
 | `HOST_DOWNLOADS_DIR` / `HOST_DATA_DIR` / `HOST_TOOLS_DIR` | `./downloads` / `./dashboard-data` / `./web-dashboard/tools` | host paths, only used to print ready-to-paste commands |
+| `IMMICH_URL` / `IMMICH_API_KEY_FILE` / `IMMICH_REFRESH_SECONDS` | – / `/run/secrets/immich_api_key` / `1800` | optional Immich tab (read-only key: album.read, asset.read) |
+| `HOST_IMMICH_URL` / `HOST_IMMICH_KEY_FILE` | `IMMICH_URL` / `./immich-delete.key` | Immich URL from the host and the key file (album.read + album.delete) in the printed delete command |
 | `HOST_FIXORDER` | `./web-dashboard/tools/fix_order.py` | where fix_order.py is on the host, for the commands on the Dates tab |
 
 ## Development
