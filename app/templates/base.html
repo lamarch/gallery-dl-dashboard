@@ -23,7 +23,8 @@
   <a href="{{ base }}/diagnostics" {% if page == 'diagnostics' %}aria-current="page"{% endif %}>Diagnostics</a>
   <span class="tz">times in {{ tzname }}</span>
 </nav>
-<div id="hdr" data-src="{{ base }}/fragment/header">{% include "_header.html" %}</div>
+{% set full = hdr_full|default(false) %}
+<div id="hdr" data-src="{{ base }}/fragment/header{{ '?full=1' if full }}">{% include "_header.html" %}</div>
 <main>
 {% block content %}{% endblock %}
 </main>

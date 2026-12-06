@@ -6,12 +6,7 @@
   <h2>Disk check</h2>
   <form method="post" action="{{ base }}/integrity/rescan"><button class="btn">Re-scan now</button></form>
 </div>
-<p class="muted">
-  Read-only. Every photo is opened and fully decoded; albums are checked for gaps with the
-  <code>num</code> positions and the <code>next_photo_id</code> chain written by gallery-dl.
-  Every photo the gallery-dl log saw must be on disk, and the last pass that reached the end of
-  an album gives its full list of photos. Only new or changed files are re-read on later passes.
-</p>
+<p class="lead">Every photo is opened and decoded, and every album is checked for gaps and against the gallery-dl log.</p>
 
 {% if not integrity_on %}<p class="alert warn">The disk check is turned off (INTEGRITY=0).</p>{% endif %}
 {% if scanner.cache.error %}<p class="alert warn">{{ scanner.cache.error }}: results are re-computed after each restart. Mount a writable <code>/data</code>.</p>{% endif %}
@@ -21,7 +16,7 @@
   <div class="tile">
     <div class="k">Scan</div>
     <div class="v">{% if ip.phase in ('idle', 'waiting') %}{{ ip.phase }}{% else %}{{ ip.done|n }}<small>/{{ ip.total|n }} files</small>{% endif %}</div>
-    <div class="s">{% if ip.phase not in ('idle', 'waiting') %}{{ ip.phase }}{% endif %}{% if ir and ir.finished %} · last pass done {{ ((now.timestamp() - ir.finished))|dur }} ago{% endif %}</div>
+    <div class="s">{% if ip.phase not in ('idle', 'waiting') %}{{ ip.phase }}{% if ir and ir.finished %} · {% endif %}{% endif %}{% if ir and ir.finished %}last pass done {{ ((now.timestamp() - ir.finished))|dur }} ago{% endif %}</div>
     {% if ip.total and ip.phase == 'checking files' %}<div class="bar"><i style="width:{{ (100*ip.done/ip.total)|round(1) }}%"></i></div>{% endif %}
     {% if ir and ir.partial %}<div class="s t-warn">first pass still running: results are incomplete</div>{% endif %}
   </div>

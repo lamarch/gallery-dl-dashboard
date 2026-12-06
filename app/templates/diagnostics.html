@@ -9,10 +9,11 @@
   <div><dt>Orphan lines</dt><dd>{{ st.orphan_lines }}</dd></div>
   <div><dt>albums.txt</dt><dd>{{ cfg.albums_file }}{% if albums_error %} · <span class="t-bad">{{ albums_error }}</span>{% endif %}</dd></div>
   <div><dt>Disk scan</dt><dd>{{ cfg.downloads_root }}{% if disk %} · {{ disk.albums|length }} album folders · took {{ disk.duration|round(2) }} s{% if disk.error %} · <span class="t-bad">{{ disk.error }}</span>{% endif %}{% endif %}</dd></div>
+  {% if w.configured %}<div><dt>Immich</dt><dd>{% if w.snap %}{{ w.snap.assets|length|n }} assets and {{ w.snap.albums|length }} albums read in {{ w.snap.duration|round(1) }} s ({{ w.snap.method }} search){% if w.snap.prefix %} · downloads under <code>{{ w.snap.prefix }}</code> in Immich{% else %} · whole library read{% endif %}{% else %}not read yet{% endif %}{% if w.error %} · <span class="t-bad">{{ w.error }}</span>{% endif %}</dd></div>{% endif %}
   <div><dt>Monitor</dt><dd>{{ mon.last_error or 'ok' }}</dd></div>
 </dl>
 <h3>Unrecognized log lines</h3>
-<p class="muted">Messages the parser does not know yet, as privacy-safe templates (numbers → N, quoted text → &lt;Q&gt;). You can paste this table to Claude.</p>
+<p class="lead">Log messages the dashboard does not recognize yet, with numbers replaced by N and quoted text by &lt;Q&gt;, so the table is safe to share.</p>
 {% if unrec %}
 <div class="tablewrap"><table><thead><tr><th class="num">Count</th><th>Template</th></tr></thead><tbody>
 {% for t, n in unrec %}<tr><td class="num">{{ n }}</td><td class="msg"><code>{{ t }}</code></td></tr>{% endfor %}

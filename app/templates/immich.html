@@ -6,11 +6,7 @@
   <h2>Immich</h2>
   {% if w.configured %}<form method="post" action="{{ base }}/immich/refresh"><button class="btn"{% if w.busy %} disabled{% endif %}>{{ 'Reading Immich…' if w.busy else 'Refresh now' }}</button></form>{% endif %}
 </div>
-<p class="muted">
-  Read-only: is every downloaded album in Immich, with all its photos, in one album with the expected name
-  (Names tab)? The dashboard only reads albums and searches assets; it never changes anything in Immich.
-  What it reads stays in memory.
-</p>
+<p class="lead">Whether every downloaded album is in Immich, complete, and under its name from the Names tab.</p>
 
 {% if not w.configured %}
 <div class="alert info">
@@ -56,17 +52,15 @@ secrets:
   <div class="tile">
     <div class="k">Last read</div>
     <div class="v">{{ (now.timestamp() - w.snap.taken)|dur }}<small> ago</small></div>
-    <div class="s">{{ t.assets_seen|n }} assets, {{ t.immich_albums }} albums read in {{ w.snap.duration|round(1) }} s · every {{ (w.every)|dur }}</div>
-    <div class="s muted">{% if w.snap.prefix %}downloads found under the Immich path <code>{{ w.snap.prefix }}</code>{% else %}downloads not found in Immich yet: the whole library is read{% endif %}</div>
+    <div class="s">read again every {{ (w.every)|dur }}</div>
   </div>
 </div>
 
 {% if rep.outdated %}{% set ids = rep.outdated|map(attribute=1)|map(attribute='id')|list %}
 <details class="alert warn" open>
-  <summary><b>{{ rep.outdated|length }}</b> Immich album(s) not under the expected name: delete them, the album creator makes them again</summary>
-  <p class="small">immich-folder-album-creator never renames an album (it finds albums by name, and by default only
-    looks at photos that are in no album). Delete these albums (<b>their photos are kept</b>), then let it run: it creates
-    them again under the name from <code>.albumprops</code>. Write the <code>.albumprops</code> first (Names tab).</p>
+  <summary><b>{{ rep.outdated|length }}</b> album{{ 's' if rep.outdated|length > 1 }} under an old name</summary>
+  <p class="small">The album creator never renames an album. Delete these (their photos stay), and it creates them again under the new name,
+    once the <code>.albumprops</code> are written (Names tab).</p>
   <ul class="small">{% for sid, a, exp in rep.outdated %}<li><bdi dir="auto">{{ a.name }}</bdi> <span class="muted">({{ a.count if a.count is not none else '?' }} photos)</span> → <bdi dir="auto">{{ exp }}</bdi> <span class="muted">· {{ sid }}</span></li>{% endfor %}</ul>
   <ol class="small">
     <li>Preview (deletes nothing):<pre class="cmd">{{ delete_albums_cmd(ids, False) }}</pre>
@@ -94,7 +88,7 @@ secrets:
     <td class="num">{{ r.disk|n }}</td>
     <td class="num">{{ r.immich|n }}{{ progress(r.immich, r.disk, 'in Immich') }}</td>
     <td class="name small">{% for a in r.albums %}<div><bdi dir="auto">{{ a.name }}</bdi> <span class="muted">· {{ a.count if a.count is not none else '?' }} photo(s){% if a.order %} · {{ 'oldest' if a.order == 'asc' else 'newest' }} first{% endif %}</span></div>{% else %}<span class="muted">–</span>{% endfor %}</td>
-    <td class="small">{% for s, txt in r.issues %}<div class="t-{{ s }}">{{ txt }}</div>{% else %}<span class="t-ok">ok</span>{% endfor %}
+    <td class="small">{% for s, txt in r.issues %}<div class="t-{{ s }}">{{ txt }}</div>{% endfor %}
       {% if r.missing_ids %}<details><summary>photo IDs not in Immich</summary><code>{{ r.missing_ids[:50]|join(' ') }}{% if r.missing_ids|length > 50 %} …{% endif %}</code></details>{% endif %}
       {% if r.gone_ids %}<details><summary>photo IDs no longer on disk</summary><code>{{ r.gone_ids[:50]|join(' ') }}{% if r.gone_ids|length > 50 %} …{% endif %}</code></details>{% endif %}
     </td>

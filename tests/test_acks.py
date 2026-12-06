@@ -68,7 +68,7 @@ def test_ack_flow(tmp_path, monkeypatch):
         assert badge(c) == bad_before
         c.post("/events/ack", data={"scope": "filtered"}, headers=h)   # acknowledge all
         assert badge(c) == 0
-        assert "no new serious problems" in c.get("/").text
+        assert "events?sev=bad" not in c.get("/").text                # no "new problems" link left
     # restart: the log is re-read, keys are the same, acknowledgements still apply
     m = importlib.reload(m)
     with TestClient(m.app) as c:

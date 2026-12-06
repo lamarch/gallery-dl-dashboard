@@ -3,8 +3,7 @@
 {% block title %}Facebook · fb-dl{% endblock %}
 {% block content %}
 <h2>Facebook albums</h2>
-<p class="muted">Import an account's albums page to compare Facebook's own photo counts with your downloads,
-  see which part of the page you downloaded (Facebook's album order), and use Facebook's album titles everywhere.</p>
+<p class="lead">Import an account's albums page to compare Facebook's photo counts, titles and album order with your downloads.</p>
 
 {% if done %}<p class="alert info">Imported: {{ done }}</p>{% endif %}
 {% if error %}<p class="alert bad">{{ error }}</p>{% endif %}
@@ -13,9 +12,9 @@
 <details class="alert info" {% if not rows %}open{% endif %}><summary><b>Import a saved albums page</b></summary>
   <ol class="small">
     <li>On Facebook, open the account's <b>Photos → Albums</b> page and <b>scroll to the very bottom</b> so every album is loaded.</li>
-    <li>Save it as <b>“Web Page, Complete”</b> (“HTML only” has no albums: Facebook draws them with JavaScript).</li>
-    <li>Upload the <code>.html</code> file below (the <code>_files</code> folder is not needed). It is read in memory:
-      only album IDs, titles and counts are kept, never the page (it can contain session tokens). Delete your saved copy afterwards.</li>
+    <li>Save it as <b>“Web Page, Complete”</b> (“HTML only” misses the albums).</li>
+    <li>Upload the <code>.html</code> file below; the <code>_files</code> folder is not needed. Only album IDs, titles and counts are kept,
+      never the page. Delete your saved copy afterwards: it can contain session tokens.</li>
   </ol>
   <form method="post" action="{{ base }}/facebook/import" enctype="multipart/form-data" class="toolbar">
     <input type="file" name="files" accept=".html,.htm,text/html" multiple required>
@@ -48,7 +47,7 @@
         <div class="sid">{{ r.sid }} {{ fbset(r.sid) }}</div></td>
       <td class="num">{% if r.fb.count is not none %}{{ '~' if r.fb.approximate }}{{ r.fb.count|n }}{% else %}?{% endif %}</td>
       <td class="num">{{ ac.media|n if ac else '–' }}</td>
-      <td class="num">{% if ac and ac.fb_diff is not none %}{% if ac.fb_diff > 0 %}<b class="t-bad">{{ ac.fb_diff }} missing</b>{% elif ac.fb_diff < 0 %}<span class="t-info">+{{ -ac.fb_diff }}</span>{% else %}<span class="t-ok">✓</span>{% endif %}{% elif ac and ac.in_progress %}<span class="muted">downloading</span>{% else %}–{% endif %}</td>
+      <td class="num">{% if ac and ac.fb_diff is not none %}{% if ac.fb_diff > 0 %}<b class="t-bad">{{ ac.fb_diff }} missing</b>{% elif ac.fb_diff < 0 %}<span class="t-info">+{{ -ac.fb_diff }}</span>{% else %}<span class="muted">none</span>{% endif %}{% elif ac and ac.in_progress %}<span class="muted">downloading</span>{% else %}–{% endif %}</td>
       <td class="small">{% if r.status == 'downloaded' %}{{ 'done' if r.listed and r.listed.done else 'on disk' }}{% elif r.status == 'queued' %}in albums.txt{% else %}<span class="muted">not downloaded</span>{% endif %}</td>
       <td>{{ verdict(ac) if ac else '' }}</td>
     </tr>

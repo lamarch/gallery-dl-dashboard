@@ -353,7 +353,7 @@ def index(request: Request):
     attach_checks(rows)
     flagged = [r for r in rows if r.severity in ("bad", "warn")]
     return templates.TemplateResponse(request, "index.html", ctx(
-        request, rows=rows, recent=recent, flagged=flagged, acked=acked, page="albums"))
+        request, rows=rows, recent=recent, flagged=flagged, acked=acked, page="albums", hdr_full=True))
 
 
 @app.get("/album/{set_id}", response_class=HTMLResponse)
@@ -762,12 +762,12 @@ def diagnostics(request: Request):
         st = MON.tail.state
         unrec = sorted(st.unrecognized.items(), key=lambda kv: -kv[1])
     return templates.TemplateResponse(request, "diagnostics.html", ctx(
-        request, unrec=unrec, cfg=CFG, page="diagnostics"))
+        request, unrec=unrec, cfg=CFG, w=IMMICH, page="diagnostics"))
 
 
 @app.get("/fragment/header", response_class=HTMLResponse)
 def fragment_header(request: Request):
-    return templates.TemplateResponse(request, "_header.html", ctx(request))
+    return templates.TemplateResponse(request, "_header.html", ctx(request, full=request.query_params.get("full") == "1"))
 
 
 @app.get("/api/status")

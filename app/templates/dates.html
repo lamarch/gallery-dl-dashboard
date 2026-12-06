@@ -2,13 +2,9 @@
 {% from "_macros.html" import hostnote, verdict, fbset %}
 {% block title %}Dates · fb-dl{% endblock %}
 {% block content %}
-<h2>Dates &amp; order <small class="muted">fix_order.py status, read-only</small></h2>
-<p class="muted">
-  For each album: has <code>fix_order.py</code> been run, and what would it change if you ran it now with
-  <b>--tz {{ dr.tz_name if dr else cfg.fix_tz }} --step {{ '%g' % (dr.step if dr else cfg.fix_step) }}</b>
-  (set with <code>FIXORDER_TZ</code> / <code>FIXORDER_STEP</code>)? The ordering logic is the script's own,
-  ported line by line. Nothing on this page writes to your files.
-</p>
+<h2>Dates and order</h2>
+<p class="lead">Whether fix_order.py has run on each album, and what it would change if run now with
+  <code>--tz {{ dr.tz_name if dr else cfg.fix_tz }} --step {{ '%g' % (dr.step if dr else cfg.fix_step) }}</code>.</p>
 
 {% if not dr %}<p class="muted">Waiting for the first disk scan.</p>{% else %}
 {% set c = dr.counts() %}
@@ -21,13 +17,7 @@
 {% endif %}
 {% set nsr = namespace(r=0) %}{% for a in dalbums %}{% set nsr.r = nsr.r + a.rounded %}{% endfor %}
 {% if nsr.r %}
-<details class="alert info"><summary>{{ nsr.r }} corrected photo(s) have their mtime rounded to the whole second: harmless, nothing to do</summary>
-  <p class="small">Their EXIF date (with sub-seconds) is exact, and Immich orders photos by it: the timeline is right.
-  Cause: <code>exiftool -P</code>, run by fix_order.py <i>after</i> it set the mtime, restores the mtime with 1-second precision
-  (with <code>--step</code> below 1 s, only the photos on a whole second keep an exact mtime). Running fix_order.py again would
-  restore the fractions, but every changed mtime makes Immich re-process that photo (thumbnails, faces, search): not worth it
-  for albums already in Immich. To avoid it for the next albums, set the mtime <b>after</b> the EXIF write in fix_order.py.</p>
-</details>
+<p class="small muted">{{ nsr.r }} corrected photo(s) have their file time rounded to the second. Immich orders by the EXIF date, which is exact: nothing to do.</p>
 {% endif %}
 {% if dr.tz_mismatch %}
 <p class="alert warn">{{ dr.tz_mismatch }} photo(s) have the right time but were written with another timezone than
@@ -40,27 +30,24 @@
   <div class="tile"><div class="k">Not run</div><div class="v">{{ c.get('not run', 0) }}<small> album(s)</small></div><div class="s">no file corrected yet</div></div>
   <div class="tile"><div class="k">Partial</div><div class="v t-warn">{{ c.get('partial', 0) }}<small> album(s)</small></div><div class="s">some files not corrected yet (new photos): a run only touches those</div></div>
   <div class="tile"><div class="k">Changed</div><div class="v {{ 't-bad' if c.get('changed') else '' }}">{{ c.get('changed', 0) }}<small> album(s)</small></div><div class="s">a run would modify already-corrected files</div></div>
-  <div class="tile"><div class="k">Settings found in files</div>
+  <div class="tile"><div class="k">Found in the files</div>
     <div class="s">offsets: {% for off, n in dr.offsets.most_common(4) %}<code>{{ off }}</code> ×{{ n }}{% if not loop.last %}, {% endif %}{% else %}none yet{% endfor %}</div>
     <div class="s">step: {% for st, n in dr.steps_seen.most_common(3) %}<code>{{ '%g' % st }} s</code> ×{{ n }}{% if not loop.last %}, {% endif %}{% else %}no batch corrected yet{% endfor %}</div>
   </div>
 </div>
 
-<section class="alert {{ 'warn' if runnable else 'info' }}">
-  <b>Run fix_order.py on {{ runnable|length }} album(s)</b>
-  <span class="small">: proven complete, not corrected yet (or only new photos), and no already-corrected photo would change.
-  Albums marked “changed” are never included.</span>
-  {% if runnable %}
+{% if runnable %}
+<section class="alert warn">
+  <b>fix_order.py can run on {{ runnable|length }} album{{ 's' if runnable|length > 1 }}</b>
+  <span class="small">: complete, not corrected yet, and no corrected photo would change.</span>
   <ol class="small">
-    <li>Preview (writes nothing), from your compose folder:<pre class="cmd">{{ fixorder_cmd(run_folders, True) }}</pre>{{ hostnote() }}</li>
+    <li>Preview (writes nothing):<pre class="cmd">{{ fixorder_cmd(run_folders, True) }}</pre>{{ hostnote() }}</li>
     <li>Check the preview: for each album, “mtime mis à jour” and “EXIF à écrire” should match the
       “Would change” column below. Then run it for real:<pre class="cmd">{{ fixorder_cmd(run_folders, False) }}</pre></li>
     <li>Then press <b>Re-scan now</b> on the Disk check tab (or wait a minute): the albums should show <b>applied</b>.</li>
   </ol>
-  <p class="small muted">Paths and settings come from <code>HOST_DOWNLOADS_DIR</code>, <code>HOST_FIXORDER</code>, <code>FIXORDER_TZ</code> and <code>FIXORDER_STEP</code>.
-  Use the version of fix_order.py that sets the mtime after the EXIF write.</p>
-  {% else %}<p class="small muted">Nothing to run right now.</p>{% endif %}
 </section>
+{% else %}<p class="small muted">No album is ready for fix_order.py: ready means complete and not corrected yet.</p>{% endif %}
 
 {% if sel %}
 <section id="selection" class="alert {{ 'bad' if risks|selectattr(0, 'equalto', 'bad')|list else 'warn' if risks else 'info' }}">
@@ -77,7 +64,7 @@
 {% endif %}
 
 <form method="get" action="{{ base }}/dates#selection" id="selform">
-<div class="toolbar"><span class="small muted">Tick albums to build a command for them, including albums outside the safe list.</span>
+<div class="toolbar"><span class="small muted">Tick albums to get a command for just those.</span>
   <button class="btn">Command for the selected albums</button></div>
 <div class="tablewrap">
 <table>
@@ -114,8 +101,10 @@
 </div>
 </form>
 
+{% if dr.interleaved %}
 <section>
-  <h3>Interleaving albums <small class="muted">timeline as Immich shows it now (EXIF date, or file time when there is none)</small></h3>
+  <h3>Albums overlapping in time</h3>
+  <p class="lead small">In Immich's timeline, photos of these albums are mixed together.</p>
   {% set fixed = dr.interleaved|selectattr('a_fixed')|selectattr('b_fixed')|list %}
   {% set moving = dr.interleaved|rejectattr('a_fixed')|list + dr.interleaved|selectattr('a_fixed')|rejectattr('b_fixed')|list %}
   {% macro ilrows(items) %}
@@ -131,21 +120,17 @@
   </table></div>
   {% if items|length > 200 %}<p class="muted">… {{ items|length - 200 }} more.</p>{% endif %}
   {% endmacro %}
-  <h4>Between corrected albums ({{ fixed|length }})</h4>
-  <p class="muted">Both albums already sit at their final dates. Reported only: changing them would rewrite files already in Immich.</p>
-  {% if fixed %}{{ ilrows(fixed) }}{% else %}<p>None.</p>{% endif %}
-  <details><summary>Involving albums not corrected yet ({{ moving|length }}): their photos will move when fix_order.py runs</summary>
-  {% if moving %}{{ ilrows(moving) }}{% else %}<p>None.</p>{% endif %}
+  {% if fixed %}
+  <h4>Both albums corrected ({{ fixed|length }})</h4>
+  <p class="small muted">Their dates are final; fixing this would rewrite files already in Immich.</p>
+  {{ ilrows(fixed) }}
+  {% endif %}
+  {% if moving %}
+  <details><summary>{{ moving|length }} involving an album not corrected yet: its photos move when fix_order.py runs</summary>
+  {{ ilrows(moving) }}
   </details>
+  {% endif %}
 </section>
-
-<section>
-  <h3>How Immich reacts (external library)</h3>
-  <ul class="small">
-    <li>An asset is identified by its <b>path</b>: renaming or moving a file or folder creates a new asset (faces, albums and favorites stay with the old one).</li>
-    <li>A rescan compares only the <b>mtime</b>: when it changed, Immich keeps the asset but re-reads its dates and re-runs thumbnails, face detection (existing faces are matched again), smart search, OCR and duplicate detection.</li>
-    <li>A content change with the same mtime (e.g. exiftool <code>-P</code>) is not noticed by a rescan.</li>
-  </ul>
-</section>
+{% endif %}
 {% endif %}
 {% endblock %}
