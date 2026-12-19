@@ -1,7 +1,11 @@
 services:
   fb-dl:
     container_name: fb-dl
-    image: gallery-dl:latest
+    image: gallery-dl:pinned
+    build:
+      context: ./web-dashboard/deploy/gallery-dl   # exact gallery-dl release from PyPI
+      args:
+        GALLERY_DL_VERSION: "1.32.22"              # upgrade: change it, then docker compose build fb-dl
     restart: unless-stopped            # comes back after a power cut...
     init: true                         # (forwards stop signals properly)
     user: "1000:1000"

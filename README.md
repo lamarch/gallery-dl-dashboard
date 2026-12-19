@@ -163,6 +163,20 @@ kept but its metadata is re-read and thumbnails, face detection, smart
 search, OCR and duplicate detection run again); a content change with an
 unchanged mtime is not noticed.
 
+## gallery-dl version
+
+`deploy/gallery-dl/Dockerfile` installs an exact gallery-dl release from PyPI
+(the official image's `latest` can lag behind a release). The example
+`compose.yml` builds it with `GALLERY_DL_VERSION`; to upgrade, change that
+value, then:
+
+```bash
+docker compose build fb-dl
+docker compose up -d fb-dl
+```
+
+The Sessions page shows the version of each gallery-dl start.
+
 ## Deploy
 
 Clone this repo **as the `web-dashboard` folder** next to your `compose.yml`
