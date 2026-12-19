@@ -195,3 +195,24 @@ def test_possible_jump_gallery_dl_1_32_22():
     assert jobs["a.8"].end_reason == "jump"
     assert [e.kind for e in st.events if e.kind.startswith("jump")] == ["jump_possible", "jump_possible"]
     assert all(e.severity == "info" for e in st.events if e.kind == "jump_possible")
+
+
+def test_sessions_page_shows_gallery_dl_version(tmp_path, monkeypatch):
+    import pytest
+    pytest.importorskip("httpx")
+    from fakelog import FakeLog
+    f = FakeLog()
+    f.session_start()
+    f.job_start("a.1", sleep_extractor=0)
+    f.photo("10001")
+    log = tmp_path / "fb-dl.log"
+    log.write_text(f.text())
+    for k, v in {"DATA_DIR": str(tmp_path), "INTEGRITY": "0", "LOG_FILE": str(log),
+                 "ALBUMS_FILE": str(tmp_path / "x.txt"), "DOWNLOADS_ROOT": str(tmp_path / "dl")}.items():
+        monkeypatch.setenv(k, v)
+    import importlib
+    import app.main as m
+    m = importlib.reload(m)
+    from fastapi.testclient import TestClient
+    with TestClient(m.app) as c:
+        assert "gallery-dl <b>1.32.21</b> at the last start" in c.get("/sessions").text
