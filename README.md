@@ -224,6 +224,7 @@ fbdl.example.com {
 | `FIXORDER_TZ` | `DISPLAY_TZ` | the `--tz` you run fix_order.py with (a different one rewrites every EXIF) |
 | `FIXORDER_STEP` | `1` | the `--step` you run fix_order.py with |
 | `HOST_DOWNLOADS_DIR` / `HOST_DATA_DIR` / `HOST_TOOLS_DIR` | `./downloads` / `./dashboard-data` / `./web-dashboard/tools` | host paths, only used to print ready-to-paste commands |
+| `LIVE_SECONDS` | `10` | how often the read-only pages refresh their content (the status line: every 3 s); `0` turns it off |
 | `IMMICH_URL` / `IMMICH_API_KEY_FILE` / `IMMICH_REFRESH_SECONDS` | – / `/run/secrets/immich_api_key` / `1800` | optional Immich tab (read-only key: album.read, asset.read) |
 | `HOST_IMMICH_URL` / `HOST_IMMICH_KEY_FILE` | `IMMICH_URL` / `./immich-delete.key` | Immich URL from the host and the key file (album.read + album.delete) in the printed delete command |
 | `HOST_FIXORDER` | `./web-dashboard/tools/fix_order.py` | where fix_order.py is on the host, for the commands on the Dates tab |

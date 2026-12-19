@@ -33,7 +33,7 @@
       .then(function (html) { if (html) { hdr.innerHTML = html; tick(); } })
       .catch(function () {});
   }
-  setInterval(refresh, 5000);
+  setInterval(refresh, 3000);
   document.addEventListener("visibilitychange", refresh);
 
   // album filters
@@ -51,14 +51,20 @@
     });
     try { localStorage.setItem(key, f); } catch (e) {}
   }
-  document.querySelectorAll("[data-filter]").forEach(function (el) {
-    el.addEventListener("click", function (ev) { ev.preventDefault(); applyFilter(el.dataset.filter); });
-  });
-  if (document.querySelector("table.albums")) {
-    var saved = "all";
-    try { saved = localStorage.getItem(key) || "all"; } catch (e) {}
-    applyFilter(saved);
+  function initFilters() {
+    document.querySelectorAll("[data-filter]").forEach(function (el) {
+      if (el.dataset.bound) return;
+      el.dataset.bound = "1";
+      el.addEventListener("click", function (ev) { ev.preventDefault(); applyFilter(el.dataset.filter); });
+    });
+    if (document.querySelector("table.albums")) {
+      var saved = "all";
+      try { saved = localStorage.getItem(key) || "all"; } catch (e) {}
+      applyFilter(saved);
+    }
   }
+  initFilters();
+  document.addEventListener("fbdl:content", function () { initFilters(); tick(); });
 } catch (e) { if (window.console) console.error("fb-dl:", e); } })();
 
 // Copy buttons on command boxes (<pre class="cmd">)
@@ -84,7 +90,8 @@
     }
     return Promise.resolve(fallbackCopy(text));
   }
-  document.querySelectorAll("pre.cmd").forEach(function (pre) {
+  function initCopy() { document.querySelectorAll("pre.cmd").forEach(function (pre) {
+    if (pre.parentNode.classList.contains("cmdbox")) return;
     var box = document.createElement("div");
     box.className = "cmdbox";
     pre.parentNode.insertBefore(box, pre);
@@ -106,7 +113,9 @@
       });
     });
     box.appendChild(btn);
-  });
+  }); }
+  initCopy();
+  document.addEventListener("fbdl:content", initCopy);
 } catch (e) { if (window.console) console.error("fb-dl:", e); } })();
 
 // Table header rows stay at the top of the screen while their table scrolls by.
@@ -129,9 +138,53 @@
   }
   function soon() { if (!queued) { queued = true; requestAnimationFrame(place); } }
   collect();
-  if (heads.length) {
-    window.addEventListener("scroll", soon, { passive: true });
-    window.addEventListener("resize", soon);
-    place();
+  window.addEventListener("scroll", soon, { passive: true });
+  window.addEventListener("resize", soon);
+  place();
+  document.addEventListener("fbdl:content", function () { collect(); place(); });
+} catch (e) { if (window.console) console.error("fb-dl:", e); } })();
+
+// Live pages: the content below the status line is fetched again every few
+// seconds and swapped in place. Skipped while the tab is hidden, while you
+// select text or type, and on pages with forms to fill (they are not live).
+(function () { try {
+  "use strict";
+  var main = document.querySelector("main[data-live]");
+  if (!main || !window.DOMParser) return;
+  var every = Math.max(3, Number(main.dataset.live) || 10) * 1000;
+  var busy = false;
+  function userBusy() {
+    var sel = window.getSelection && window.getSelection();
+    if (sel && String(sel).length) return true;
+    var a = document.activeElement;
+    if (a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    // something typed or ticked but not sent yet
+    return Array.prototype.some.call(main.querySelectorAll("input, textarea"), function (el) {
+      return el.type === "checkbox" || el.type === "radio" ? el.checked !== el.defaultChecked
+        : el.type !== "hidden" && el.type !== "file" ? el.value !== el.defaultValue : false;
+    });
   }
+  function swap() {
+    if (busy || document.hidden || userBusy()) return;
+    busy = true;
+    fetch(location.href, { credentials: "same-origin", cache: "no-store", headers: { "X-Live": "1" } })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html || userBusy()) return;
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var fresh = doc.querySelector("main"), nav = doc.querySelector("nav.top");
+        if (!fresh) return;
+        // keep what the reader opened
+        var open = Array.prototype.map.call(main.querySelectorAll("details"), function (d) { return d.open; });
+        main.innerHTML = fresh.innerHTML;
+        main.querySelectorAll("details").forEach(function (d, i) { if (i < open.length) d.open = open[i]; });
+        var oldNav = document.querySelector("nav.top");
+        if (nav && oldNav) oldNav.innerHTML = nav.innerHTML;
+        document.dispatchEvent(new CustomEvent("fbdl:content"));
+      })
+      .catch(function () {})
+      .then(function () { busy = false; });
+  }
+  setInterval(swap, every);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) swap(); });
 } catch (e) { if (window.console) console.error("fb-dl:", e); } })();

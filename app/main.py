@@ -50,6 +50,7 @@ CFG = {
     "host_data": os.environ.get("HOST_DATA_DIR", "./dashboard-data"),
     "host_tools": os.environ.get("HOST_TOOLS_DIR", "./web-dashboard/tools"),
     "host_fixorder": os.environ.get("HOST_FIXORDER", "./web-dashboard/tools/fix_order.py"),
+    "live_seconds": float(os.environ.get("LIVE_SECONDS", "10")),   # 0: pages do not refresh
     "immich_url": os.environ.get("IMMICH_URL", ""),
     "immich_key_file": os.environ.get("IMMICH_API_KEY_FILE", "/run/secrets/immich_api_key"),
     "immich_every": float(os.environ.get("IMMICH_REFRESH_SECONDS", "1800")),
@@ -294,7 +295,7 @@ def album_title(set_id, fallback=None):
     return FBSTORE.titles().get(set_id) or fallback or set_id
 
 
-templates.env.globals.update(host_downloads=CFG["host_downloads"])
+templates.env.globals.update(host_downloads=CFG["host_downloads"], live_seconds=int(CFG["live_seconds"]))
 templates.env.globals.update(fixorder_cmd=fixorder_cmd, albumprops_cmd=albumprops_cmd,
                              static_url=static_url, album_title=album_title)
 templates.env.globals.update(base=CFG["base"], END_REASONS=END_REASONS, decode_exit=decode_exit,
@@ -354,7 +355,7 @@ def index(request: Request):
     attach_checks(rows)
     flagged = [r for r in rows if r.severity in ("bad", "warn")]
     return templates.TemplateResponse(request, "index.html", ctx(
-        request, rows=rows, recent=recent, flagged=flagged, acked=acked, page="albums", hdr_full=True))
+        request, rows=rows, recent=recent, flagged=flagged, acked=acked, live=True, page="albums", hdr_full=True))
 
 
 @app.get("/album/{set_id}", response_class=HTMLResponse)
@@ -379,7 +380,7 @@ def album(request: Request, set_id: str):
         request, row=row, jobs=jobs, events=list(reversed(events))[:300], d=d, ac=ac,
         ad=(rep.dates.albums.get(set_id) if rep and rep.dates else None), cfg=CFG,
         rescanning=set_id in RESCANS,
-        page="albums"))
+        live=True, page="albums"))
 
 
 @app.get("/integrity", response_class=HTMLResponse)
@@ -389,7 +390,7 @@ def integrity_page(request: Request):
         {"problems": 0, "warnings": 1, "scanning": 2, "in progress": 3, "verified": 4}[a.verdict],
         a.username or "", a.title or "", a.set_id)) if rep else []
     return templates.TemplateResponse(request, "integrity.html", ctx(
-        request, albums=albums, page="integrity"))
+        request, albums=albums, live=True, page="integrity"))
 
 
 @app.get("/dates", response_class=HTMLResponse)
@@ -667,7 +668,7 @@ def thumb(key: str):
 def sessions(request: Request):
     with MON.lock:
         ss = list(reversed(MON.tail.state.sessions))
-    return templates.TemplateResponse(request, "sessions.html", ctx(request, sessions=ss, page="sessions"))
+    return templates.TemplateResponse(request, "sessions.html", ctx(request, sessions=ss, live=True, page="sessions"))
 
 
 def _filtered_events(st, kind, sev, show, acked):
@@ -689,7 +690,7 @@ def events(request: Request, kind: str = "", sev: str = "", show: str = "new", l
         n_ackable = sum(1 for e in allf if sev == "info" or e.severity != "info") if show == "new" else 0
     return templates.TemplateResponse(request, "events.html", ctx(
         request, evs=evs, total=len(allf), counts=counts, kind=kind, sev=sev, show=show,
-        n_new=n_new, n_acked=n_acked, n_ackable=n_ackable, acked=acked, page="events"))
+        n_new=n_new, n_acked=n_acked, n_ackable=n_ackable, acked=acked, live=True, page="events"))
 
 
 def _back(request: Request, default: str) -> str:
@@ -730,7 +731,7 @@ def limits_page(request: Request):
     now = datetime.now(timezone.utc)
     with MON.lock:
         rep = analyse_limits(MON.tail.state, now)
-    return templates.TemplateResponse(request, "limits.html", ctx(request, rl=rep, page="limits"))
+    return templates.TemplateResponse(request, "limits.html", ctx(request, rl=rep, live=True, page="limits"))
 
 
 @app.get("/immich", response_class=HTMLResponse)
@@ -740,7 +741,7 @@ def immich_page(request: Request, show: str = "issues"):
     if show != "all":
         rows = [r for r in rows if r.severity != "ok"]
     return templates.TemplateResponse(request, "immich.html", ctx(
-        request, w=IMMICH, rep=rep, rows=rows, show=show, cfg=CFG, page="immich"))
+        request, w=IMMICH, rep=rep, rows=rows, show=show, cfg=CFG, live=True, page="immich"))
 
 
 def delete_albums_cmd(ids: list, write: bool) -> str:
@@ -771,7 +772,7 @@ def diagnostics(request: Request):
         st = MON.tail.state
         unrec = sorted(st.unrecognized.items(), key=lambda kv: -kv[1])
     return templates.TemplateResponse(request, "diagnostics.html", ctx(
-        request, unrec=unrec, cfg=CFG, w=IMMICH, page="diagnostics"))
+        request, unrec=unrec, cfg=CFG, w=IMMICH, live=True, page="diagnostics"))
 
 
 @app.get("/fragment/header", response_class=HTMLResponse)

@@ -38,6 +38,7 @@ services:
       HOST_DOWNLOADS_DIR: "./downloads"     # host folders, for the commands shown on the Names page
       HOST_DATA_DIR: "./dashboard-data"
       HOST_FIXORDER: "./web-dashboard/tools/fix_order.py"   # fix_order.py, for the commands on the Dates tab
+      # LIVE_SECONDS: "10"                    # how often the pages refresh themselves (0: never)
       # Optional Immich check (Immich tab), read-only key (album.read + asset.read)
       # in a mode-600 file, given as a secret (see secrets: below):
       # IMMICH_URL: "http://immich-server:2283"   # as seen from this container

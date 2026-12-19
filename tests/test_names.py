@@ -255,3 +255,24 @@ def test_static_files_are_versioned(tmp_path, monkeypatch):
             body = open(os.path.join(HERE, "..", "app", "static", name), "rb").read()
             assert mm.group(1) == hashlib.sha1(body).hexdigest()[:10]
             assert c.get(f"/static/{name}?v={mm.group(1)}").status_code == 200
+
+
+def test_live_pages(tmp_path, monkeypatch):
+    """Read-only pages refresh themselves; pages with forms to fill do not."""
+    pytest.importorskip("httpx")
+    for k, v in {"DATA_DIR": str(tmp_path), "INTEGRITY": "0", "LOG_FILE": str(tmp_path / "x.log"),
+                 "ALBUMS_FILE": str(tmp_path / "x.txt"), "LIVE_SECONDS": "7"}.items():
+        monkeypatch.setenv(k, v)
+    import importlib
+    import app.main as m
+    m = importlib.reload(m)
+    from fastapi.testclient import TestClient
+    with TestClient(m.app) as c:
+        for path in ("/", "/integrity", "/limits", "/sessions", "/events", "/immich", "/diagnostics"):
+            assert '<main data-live="7">' in c.get(path).text, path
+        for path in ("/names", "/facebook", "/dates"):
+            assert "data-live" not in c.get(path).text, path
+    monkeypatch.setenv("LIVE_SECONDS", "0")
+    m = importlib.reload(m)
+    with TestClient(m.app) as c:
+        assert "data-live" not in c.get("/").text
