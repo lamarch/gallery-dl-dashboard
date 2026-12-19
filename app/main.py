@@ -24,6 +24,7 @@ from .fbpages import parse_albums_page
 from .ignores import Ignores
 from .immich import ImmichWatcher, build_report as build_immich_report
 from .names import NamesFile, album_names, albumprops_content, read_albumprops
+from .ratelimit import analyse as analyse_limits
 from .logparse import END_REASONS, LogTail, decode_exit, set_log_tz
 from .status import AlbumRow, album_rows, event_counts, header, log_snapshot
 
@@ -722,6 +723,14 @@ def events_ack(request: Request, key: list[str] = Form(default=[]), undo: str = 
     except OSError as e:
         raise HTTPException(500, str(e))
     return RedirectResponse(_back(request, f"{CFG['base']}/events"), status_code=303)
+
+
+@app.get("/limits", response_class=HTMLResponse)
+def limits_page(request: Request):
+    now = datetime.now(timezone.utc)
+    with MON.lock:
+        rep = analyse_limits(MON.tail.state, now)
+    return templates.TemplateResponse(request, "limits.html", ctx(request, rl=rep, page="limits"))
 
 
 @app.get("/immich", response_class=HTMLResponse)

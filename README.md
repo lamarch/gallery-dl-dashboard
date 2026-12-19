@@ -85,6 +85,11 @@ missing**.
   `/run/secrets/immich_api_key`, a mode-600 file with only the `album.read`
   and `asset.read` permissions); refreshed every 30 min
   (`IMMICH_REFRESH_SECONDS`) or on demand.
+- **Rate limits**: every time Facebook stopped giving photos (page without
+  download URL, 429, temporarily blocked): how many photos it gave before,
+  at what pace, in the 24 h before, how long the block lasted and how many
+  photos were skipped; plus a `sleep-request` value that stays below the
+  slowest pace that still got blocked.
 - **Sessions** (one per gallery-dl start): result / exit code, interrupted
   runs (crash, power cut), time spent in each kind of sleep and 429 wait.
 - **Events**: every warning and error, with tracebacks; acknowledge the ones
@@ -116,6 +121,7 @@ app/                  the dashboard (FastAPI + Jinja, runs as an unprivileged ui
   dates.py            read-only fix_order.py status (dates, order, overlaps)
   names.py            album-names.tsv (custom album names) and .albumprops reading
   immich.py           read-only Immich check (albums, assets) against the disk
+  ratelimit.py        Facebook blocks found in the log, pace before each one
   fbpages.py          reads a saved Facebook albums page (album IDs, titles, counts)
   fbdata.py           facebook-albums.json (what was extracted, never the page)
 Dockerfile            builds the dashboard image (only app/ goes in, see .dockerignore)

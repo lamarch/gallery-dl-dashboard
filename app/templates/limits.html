@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Rate limits · fb-dl{% endblock %}
+{% block content %}
+<h2>Rate limits</h2>
+<p class="lead">Each time Facebook stopped giving photos: how many it had given before, how fast, and how long it lasted.
+  Staying below that pace avoids the waits and the skipped photos.</p>
+
+{% set t = rl.typical() %}{% set on = rl.ongoing %}
+{% set ref = rl.until or now %}
+{% if on and rl.stale %}
+<p class="alert info">The last block ({{ on.kind }}, from {{ on.start|dt('%d/%m %H:%M') }}) had not ended when the log stopped, {{ (now - rl.last_ts).total_seconds()|dur }} ago.</p>
+{% elif on %}
+<p class="alert {{ 'bad' if on.kind == 'blocked' else 'warn' }}"><b>Limited right now</b> ({{ on.kind }}), since {{ on.start|dt('%d/%m %H:%M') }},
+  {{ on.duration(now)|dur }} ago{% if on.skipped %}, {{ on.skipped }} photo{{ 's' if on.skipped > 1 }} skipped so far{% endif %}.
+  {% if on.kind == 'blocked' %}gallery-dl has stopped this album; waiting a day or two usually lifts it.{% endif %}</p>
+{% endif %}
+
+<div class="grid wide">
+  <div class="tile">
+    <div class="k">Blocks</div>
+    <div class="v">{{ rl.blocks|length }}</div>
+    <div class="s">{% set sk = rl.blocks|sum(attribute='skipped') %}{% if sk %}<span class="t-bad">{{ sk }} photo{{ 's' if sk > 1 }} skipped</span>{% else %}no photo skipped{% endif %}</div>
+  </div>
+  <div class="tile">
+    <div class="k">Before a block, typically</div>
+    <div class="v">{% if t %}{{ t.served|round|int }}<small> photos</small>{% else %}–{% endif %}</div>
+    <div class="s">{% if t %}over {{ (t.hours * 3600)|dur }}, about {{ t.pace|round|int }} an hour · {{ t.served_24h|round|int }} in the previous 24 h{% else %}no block with a run before it yet{% endif %}</div>
+  </div>
+  <div class="tile">
+    <div class="k">A block lasts, typically</div>
+    <div class="v">{% if t and t.lasted is not none %}{{ t.lasted|dur }}{% else %}–{% endif %}</div>
+  </div>
+  <div class="tile">
+    <div class="k">Pace now</div>
+    <div class="v">{{ rl.served_last_hour }}<small> photos in the last hour</small></div>
+    <div class="s">{{ rl.served_last_24h }} in 24 h{% if rl.spp %} · one every {{ rl.spp|round|int }} s while running{% endif %}</div>
+  </div>
+</div>
+
+{% set sg = rl.suggestion() %}
+{% if sg %}
+<section class="alert info">
+  {% if sg.already %}
+  <b>Your current pace is already below {{ sg.target|round|int }} photos an hour</b>, 70 % of the slowest pace that still got blocked.
+  If blocks keep coming, the limit is probably per day: compare the “in the 24 h before” column, and give it rest hours.
+  {% else %}
+  <b>To stay under about {{ sg.target|round|int }} photos an hour</b> (70 % of the slowest pace that still got blocked), take one photo every
+  {{ sg.spp|round|int }} s. Photos take {{ rl.spp|round|int }} s now, {{ rl.request_sleep|round|int if rl.request_sleep else '?' }} s of it in <code>sleep-request</code>.
+  In <code>config/gallery-dl.conf</code>:
+  <pre class="cmd">"sleep-request": "{{ sg.lo }}-{{ sg.hi }}",</pre>
+  <span class="small muted">Then <code>docker compose restart fb-dl</code>. It picks up where it stopped.</span>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if rl.blocks %}
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Started</th><th>Kind</th><th>Album</th><th class="num">Photos before</th><th class="num">Over</th><th class="num">Per hour</th>
+    <th class="num" title="photos Facebook gave in the 24 hours before the block">In the 24 h before</th><th class="num">Lasted</th><th class="num">Skipped</th></tr></thead>
+  <tbody>
+  {% for b in rl.blocks %}
+  <tr class="{{ 'sev-bad' if b.kind == 'blocked' or b.skipped else 'sev-warn' if not b.end else '' }}">
+    <td class="nowrap">{{ b.start|dt('%d/%m %H:%M') }}</td>
+    <td class="nowrap{{ ' t-bad' if b.kind == 'blocked' }}">{{ b.kind }}</td>
+    <td>{% if b.set_id %}<a href="{{ base }}/album/{{ b.set_id }}"><bdi dir="auto">{{ album_title(b.set_id) }}</bdi></a>{% else %}–{% endif %}</td>
+    <td class="num">{{ b.served_before|n }}</td>
+    <td class="num">{% if b.run_start %}{{ (b.run_hours * 3600)|dur }}{% else %}–{% endif %}</td>
+    <td class="num">{% if b.pace is not none %}{{ b.pace|round|int }}{% else %}–{% endif %}</td>
+    <td class="num">{{ b.served_24h|n }}</td>
+    <td class="num">{% if b.end %}{{ b.duration(now)|dur }}{% elif rl.stale %}<span class="muted" title="not over when the log stopped">{{ b.duration(ref)|dur }}+</span>{% else %}<span class="t-warn">still going</span>{% endif %}</td>
+    <td class="num">{% if b.skipped %}<b class="t-bad">{{ b.skipped }}</b>{% else %}0{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small muted">Photos count when Facebook gave their page, downloaded or already had: gallery-dl opens every photo page of an album.
+  “No download URL”: Facebook served the page without the photo, a limit on the account. “HTTP 429”: a refused request.
+  “Blocked”: gallery-dl stopped the album.</p>
+{% else %}
+<p class="muted">No rate limit in the log{% if rl.served_total %} ({{ rl.served_total|n }} photos given so far){% endif %}.</p>
+{% endif %}
+{% endblock %}
