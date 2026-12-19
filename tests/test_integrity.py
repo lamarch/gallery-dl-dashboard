@@ -413,3 +413,24 @@ def test_new_album_folder_is_picked_up(tmp_path):
     s.rebuild()
     assert s.report.albums["a.91"].media == 2
     assert s.refresh_changed() == []                # nothing changed since
+
+
+def test_ignored_photo_is_not_reported_from_the_log(tmp_path):
+    """A photo the log says was skipped (already downloaded) but that is not on
+    disk is reported, unless you ignored it."""
+    from app.status import log_snapshot
+    L = Lib(str(tmp_path / "fb"))
+    ids = ["7101", "7102", "7103"]
+    L.chain("A", "Seventy", "a.71", ids, skip=("7103",))
+    st = _log_state(lambda f: [f.job_start("a.71", sleep_extractor=0), f.photo("7101"), f.photo("7102"),
+                               f.skipped("7103"), f.end_chain(), f.job_start("a.72", sleep_extractor=0)])
+    ignored = {}
+    s = ig.IntegrityScanner(L.root, None, None, max_mbps=1000, ignored=lambda: ignored,
+                            log_snapshot=lambda: log_snapshot(st))
+    s.scan_once()
+    kinds = [i.kind for i in s.report.albums["a.71"].issues]
+    assert "log_skipped_missing" in kinds
+    ignored["a.71"] = {"7103": "a video"}
+    s.rebuild()
+    kinds = [i.kind for i in s.report.albums["a.71"].issues]
+    assert "log_skipped_missing" not in kinds

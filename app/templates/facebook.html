@@ -45,7 +45,7 @@
       <td class="num">{{ r.fb.pos or '–' }}</td>
       <td class="name">{% if r.status != 'not downloaded' %}<a href="{{ base }}/album/{{ r.sid }}">{% endif %}<bdi dir="auto">{{ r.fb.title or r.sid }}</bdi>{% if r.status != 'not downloaded' %}</a>{% endif %}
         <div class="sid">{{ r.sid }} {{ fbset(r.sid) }}</div></td>
-      <td class="num">{% if r.fb.count is not none %}{{ '~' if r.fb.approximate }}{{ r.fb.count|n }}{% else %}?{% endif %}</td>
+      <td class="num">{% if r.fb.count is not none %}{{ '~' if r.fb.approximate }}{{ r.fb.count|n }}{% set ex = excluded.get(r.sid) %}{% if ex %} <span class="muted" title="{{ ex.reason }}">−{{ ex.n }}</span>{% endif %}{% else %}?{% endif %}</td>
       <td class="num">{{ ac.media|n if ac else '–' }}</td>
       <td class="num">{% if ac and ac.fb_diff is not none %}{% if ac.fb_diff > 0 %}<b class="t-bad">{{ ac.fb_diff }} missing</b>{% elif ac.fb_diff < 0 %}<span class="t-info">+{{ -ac.fb_diff }}</span>{% else %}<span class="muted">none</span>{% endif %}{% elif ac and ac.in_progress %}<span class="muted">downloading</span>{% else %}–{% endif %}</td>
       <td class="small">{% if r.status == 'downloaded' %}{{ 'done' if r.listed and r.listed.done else 'on disk' }}{% elif r.status == 'queued' %}in albums.txt{% else %}<span class="muted">not downloaded</span>{% endif %}</td>

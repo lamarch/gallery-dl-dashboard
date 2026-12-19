@@ -375,6 +375,8 @@ class LogState:
                 p.status = "downloaded"
             elif p.download_started:
                 p.status = "unknown"   # download began, no success seen
+            elif p.url_retries and p.page_requests <= p.url_retries:
+                pass                   # its last page had no download URL: not downloaded, stays "pending"
             else:
                 p.status = "skipped"   # page loaded, no download: already had it
         job.current = None

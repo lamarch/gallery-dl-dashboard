@@ -808,8 +808,10 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
                  "pending": "gallery-dl reached it but the pass stopped before downloading it",
                  }.get(st, f"log status: {st}"))
         by_st = defaultdict(list)
+        ign_here = (ignored or {}).get(sid, {})
         for pid, st in a.log_not_on_disk:
-            by_st[st].append(pid)
+            if pid not in ign_here:                 # photos you ignored are not reported again
+                by_st[st].append(pid)
         if by_st["downloaded"]:
             a.issues.append(Issue("bad", "log_downloaded_missing",
                                   f"{len(by_st['downloaded'])} photo(s) downloaded per the log but not on disk"))

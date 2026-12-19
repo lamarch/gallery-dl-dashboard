@@ -185,3 +185,42 @@ def test_old_import_without_positions_asks_for_reimport(tmp_path, monkeypatch):
     # the re-import replaces the page's albums, now with positions (page title differs here,
     # so the old "P" page still asks; the new one has its order)
     assert '<td class="num">1</td>' in html and '<td class="num">5</td>' in html
+
+
+def test_excluded_items_lower_the_expected_count(tmp_path, monkeypatch):
+    """Videos (or anything) you do not want are taken off Facebook's count, and survive a re-import."""
+    from types import SimpleNamespace
+    from app.fbdata import FbStore
+    store = FbStore(str(tmp_path / "facebook-albums.json"))
+    page = SimpleNamespace(page_title="P", albums={"a.1": SimpleNamespace(title="T", count=66, approximate=False)})
+    store.import_page(page)
+    assert store.counts()["a.1"] == (66, False)
+    store.set_excluded("a.1", 6, "videos at the end")
+    assert store.counts()["a.1"] == (60, False)
+    store.import_page(page)                                   # re-import keeps it
+    again = FbStore(store.path)
+    assert again.counts()["a.1"] == (60, False) and again.exclusion("a.1")["reason"] == "videos at the end"
+    again.set_excluded("a.1", 0)
+    assert again.counts()["a.1"] == (66, False) and again.exclusion("a.1") is None
+
+
+def test_exclude_route(tmp_path, monkeypatch):
+    import pytest
+    pytest.importorskip("httpx")
+    from types import SimpleNamespace
+    for k, v in {"DATA_DIR": str(tmp_path), "INTEGRITY": "0", "LOG_FILE": str(tmp_path / "x.log"),
+                 "ALBUMS_FILE": str(tmp_path / "x.txt")}.items():
+        monkeypatch.setenv(k, v)
+    import importlib
+    import app.main as m
+    m = importlib.reload(m)
+    from fastapi.testclient import TestClient
+    m.FBSTORE.import_page(SimpleNamespace(page_title="P", albums={
+        "a.1": SimpleNamespace(title="T", count=66, approximate=False)}))
+    with TestClient(m.app) as c:
+        h = {"origin": "http://testserver"}
+        assert c.post("/album/a.1/exclude", data={"n": "6"}, headers={"origin": "https://evil.example"}).status_code == 403
+        assert c.post("/album/a.1/exclude", data={"n": "x"}, headers=h).status_code == 400
+        c.post("/album/a.1/exclude", data={"n": "6", "reason": "videos"}, headers=h, follow_redirects=False)
+        assert m.FBSTORE.counts()["a.1"] == (60, False)
+        assert c.get("/facebook").status_code == 200

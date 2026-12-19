@@ -242,3 +242,30 @@ def test_setextract_pass_is_seen_and_continues_the_album(tmp_path):
     rows = album_rows(st, albums, None, None, fb={"a.5": (8, False)})
     r = next(r for r in rows if r.set_id == "a.5")
     assert r.resumed and r.log_full == 8 and r.resume_next
+
+
+def test_album_page_offers_the_resume_line(tmp_path, monkeypatch):
+    """An album whose last pass stopped mid-way gets the albums.txt line that
+    resumes it at the last photo Facebook gave (not at the one it got stuck on)."""
+    import importlib
+    import pytest
+    pytest.importorskip("httpx")
+    f = FakeLog().session_start()
+    f.job_start("a.6", sleep_extractor=0)
+    f.photo("6001").photo("6002")
+    f.page("6003")
+    f.no_url_retry("6003", 900)                              # stuck on a video, then the container stops
+    f.session_start()                                        # next start: the previous one was interrupted
+    log = tmp_path / "fb-dl.log"
+    log.write_text(f.text())
+    albums = tmp_path / "albums.txt"
+    albums.write_text("# https://www.facebook.com/media/set/?set=a.6&type=3\n")
+    for k, v in {"DATA_DIR": str(tmp_path), "INTEGRITY": "0", "LOG_FILE": str(log),
+                 "ALBUMS_FILE": str(albums), "DOWNLOADS_ROOT": str(tmp_path / "dl")}.items():
+        monkeypatch.setenv(k, v)
+    import app.main as m
+    m = importlib.reload(m)
+    from fastapi.testclient import TestClient
+    with TestClient(m.app) as c:
+        html = c.get("/album/a.6").text
+        assert "https://www.facebook.com/photo/?fbid=6002&amp;set=a.6&amp;setextract" in html

@@ -218,3 +218,21 @@ def test_sessions_page_shows_gallery_dl_version(tmp_path, monkeypatch):
         html = c.get("/sessions").text
         assert "gallery-dl 1.32.21" in html                     # in the status line, on every page
         assert "<td class=\"nowrap\">1.32.21</td>" in html     # and per start
+
+
+def test_photo_without_url_is_not_counted_as_already_had():
+    from fakelog import FakeLog
+    from app.logparse import LogState
+    f = FakeLog().session_start()
+    f.job_start("a.6", sleep_extractor=0)
+    f.page("6001")
+    f.no_url_retry("6001", 900)
+    f.page("6001")                                  # served after the retry, already in the archive
+    f.page("6002")
+    f.no_url_retry("6002", 900)                     # then the container stops
+    f.session_start()
+    st = LogState()
+    for line in f.text().splitlines():
+        st.feed_line(line)
+    ph = st.jobs[0].photos
+    assert ph["6001"].status == "skipped" and ph["6002"].status == "pending"

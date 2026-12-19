@@ -12,11 +12,32 @@
   <div><dt>Folder</dt><dd><bdi dir="auto">{{ row.folder or 'not on disk yet' }}</bdi></dd></div>
   <div><dt>On disk</dt><dd>{{ row.disk_media|n }} files · {{ row.disk_bytes|bytes }}{% if d and d.part %} · {{ d.part }} .part{% endif %}{% if d and (d.media_without_json or d.json_without_media) %} · {{ d.media_without_json }} without JSON, {{ d.json_without_media }} JSON without file{% endif %}</dd></div>
   <div><dt>Passes</dt><dd>{{ row.passes }}</dd></div>
-  {% if row.fb_count is not none %}<div><dt>Expected (Facebook)</dt><dd>{{ '~' if row.fb_approx }}{{ row.fb_count|n }} photos{% if row.expected_ok %} · <span class="muted">same on disk{{ ' and in the last complete pass' if row.log_full is not none }}</span>{% elif row.expected_ok is sameas false %} · <span class="t-bad">but {{ row.disk_media or 0 }} on disk{% if row.log_full is not none %}, last complete pass {{ row.log_full }}{% endif %}</span>{% endif %}</dd></div>{% endif %}
+  {% if row.fb_count is not none %}<div><dt>Expected (Facebook)</dt><dd>{{ '~' if row.fb_approx }}{{ row.fb_count|n }} photos{% if excl %} <span class="muted">({{ fb_raw.count if fb_raw else '?' }} on Facebook, {{ excl.n }} not wanted: {{ excl.reason }})</span>{% endif %}{% if row.expected_ok %} · <span class="muted">same on disk{{ ' and in the last complete pass' if row.log_full is not none }}</span>{% elif row.expected_ok is sameas false %} · <span class="t-bad">but {{ row.disk_media or 0 }} on disk{% if row.log_full is not none %}, last complete pass {{ row.log_full }}{% endif %}</span>{% endif %}</dd></div>{% endif %}
   {% if row.eta %}<div><dt>{{ 'Expected end' if row.state == 'current' else 'Estimate' }}</dt><dd>{% if row.state != 'current' %}start ≈ {{ row.eta.start|dt('%d/%m/%Y %H:%M') }} · {% endif %}end ≈ {{ row.eta.finish|dt('%d/%m/%Y %H:%M') }}<br><span class="small muted">{{ row.eta.size|round|int }} photos{{ ' (Facebook)' if row.eta.from_fb else ' (average album size)' }}</span></dd></div>{% endif %}
   {% if row.first_start %}<div><dt>Time</dt><dd>{{ row.first_start|dt('%d/%m/%Y %H:%M:%S') }} → {% if row.running %}<span class="st st-current">running</span>{% else %}{{ row.last_end|dt('%d/%m/%Y %H:%M:%S') }}{% endif %}<br>
     {{ row.time_work|dur }} downloading · {{ row.time_pause|dur }} pauses · {{ row.time_total|dur }} in total</dd></div>{% endif %}
 </dl>
+{% if resume_line %}
+<details class="alert warn"><summary>The last pass stopped before the end of the album: resume it where it stopped</summary>
+  <ol class="small">
+    <li>Stop gallery-dl (it rewrites albums.txt while it runs): <code>docker compose stop fb-dl</code></li>
+    <li>In <code>albums.txt</code>, replace this album's line (or add it if it is commented out) with:
+      <pre class="cmd">{{ resume_line }}</pre>
+      It starts at the last photo it got, so the photos before it are not opened again.</li>
+    <li>Start it again: <code>docker compose start fb-dl</code></li>
+  </ol>
+</details>
+{% endif %}
+{% if fb_raw and fb_raw.count is not none and fb_writable %}
+<details class="small" {% if excl %}open{% endif %}><summary>Items on Facebook you do not want (videos…)</summary>
+  <form method="post" action="{{ base }}/album/{{ row.set_id }}/exclude" class="toolbar">
+    <label>Not wanted <input name="n" type="number" min="0" max="{{ fb_raw.count }}" value="{{ excl.n if excl else 0 }}" style="width:6em"></label>
+    <label>Why <input name="reason" value="{{ excl.reason if excl else 'videos' }}" maxlength="200"></label>
+    <button class="btn small">Save</button>
+    <span class="muted">They are taken off Facebook's {{ fb_raw.count }}: the album is expected to have {{ fb_raw.count - (excl.n if excl else 0) }} photos. 0 removes it.</span>
+  </form>
+</details>
+{% endif %}
 
 {% if row.flags %}<section>{% for sev, txt in row.flags %}<p class="alert {{ sev }}">{{ txt }}</p>{% endfor %}</section>{% endif %}
 

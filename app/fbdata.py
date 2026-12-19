@@ -16,6 +16,7 @@ class FbStore:
         self.path = path
         self.lock = threading.Lock()
         self.albums: dict = {}       # set_id -> {"title","count","approximate","page","imported"}
+        self.excluded: dict = {}     # set_id -> {"n", "reason", "date"}: items you do not want (videos...)
         self._mtime = None
 
     def _load(self):
@@ -26,7 +27,9 @@ class FbStore:
             return
         try:
             with open(self.path, encoding="utf-8") as fh:
-                self.albums = dict(json.load(fh).get("albums") or {})
+                data = json.load(fh)
+                self.albums = dict(data.get("albums") or {})
+                self.excluded = dict(data.get("excluded") or {})
         except (OSError, ValueError, AttributeError):
             pass
         self._mtime = m
@@ -36,7 +39,7 @@ class FbStore:
             raise OSError("no writable data folder: the import cannot be saved")
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"albums": self.albums}, fh, ensure_ascii=False, indent=1)
+            json.dump({"albums": self.albums, "excluded": self.excluded}, fh, ensure_ascii=False, indent=1)
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, self.path)
@@ -48,9 +51,30 @@ class FbStore:
             return {k: dict(v) for k, v in self.albums.items()}
 
     def counts(self) -> dict:
-        """{set_id: (count, approximate)} for albums with a count."""
-        return {k: (v["count"], bool(v.get("approximate")))
-                for k, v in self.snapshot().items() if v.get("count") is not None}
+        """{set_id: (count, approximate)} for albums with a count: Facebook's
+        count minus the items you said you do not want."""
+        snap = self.snapshot()
+        with self.lock:
+            ex = {k: int(v.get("n") or 0) for k, v in self.excluded.items()}
+        return {k: (max(0, v["count"] - ex.get(k, 0)), bool(v.get("approximate")))
+                for k, v in snap.items() if v.get("count") is not None}
+
+    def exclusion(self, set_id: str) -> Optional[dict]:
+        with self.lock:
+            self._load()
+            e = self.excluded.get(set_id)
+            return dict(e) if e else None
+
+    def set_excluded(self, set_id: str, n: int, reason: str = ""):
+        """n items of this album on Facebook are not wanted (0 removes it)."""
+        with self.lock:
+            self._load()
+            if n > 0:
+                self.excluded[set_id] = {"n": n, "reason": reason.strip()[:200],
+                                         "date": time.strftime("%Y-%m-%d %H:%M")}
+            else:
+                self.excluded.pop(set_id, None)
+            self._write()
 
     def titles(self) -> dict:
         return {k: v["title"] for k, v in self.snapshot().items() if v.get("title")}

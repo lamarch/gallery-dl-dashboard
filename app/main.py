@@ -25,7 +25,7 @@ from .ignores import Ignores
 from .immich import ImmichWatcher, build_report as build_immich_report
 from .names import NamesFile, album_names, albumprops_content, read_albumprops
 from .ratelimit import analyse as analyse_limits
-from .logparse import END_REASONS, LogTail, decode_exit, set_log_tz
+from .logparse import END_OK, END_REASONS, LogTail, decode_exit, set_log_tz
 from .status import AlbumRow, album_rows, event_counts, header, log_snapshot
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -398,11 +398,24 @@ def album(request: Request, set_id: str):
     if row is None:
         raise HTTPException(404, "unknown album")
     attach_checks([row], flags=False)   # details are shown in the disk-check section
+    resume_line = None
+    if jobs and jobs[-1].end_reason not in END_OK and not row.running:
+        # restart at the last photo Facebook actually gave, not at a video or a refused one
+        from .logparse import album_chain
+        status = {}
+        for j in jobs:
+            for pid, p in j.photos.items():
+                if p.status in ("downloaded", "skipped") or (p.status == "pending" and p.cdn_ok):
+                    status[pid] = True
+        chain, _ = album_chain(jobs)
+        last = next((pid for pid in reversed(chain) if status.get(pid)), None)
+        if last and set_id:
+            resume_line = f"https://www.facebook.com/photo/?fbid={last}&set={set_id}&setextract"
     return templates.TemplateResponse(request, "album.html", ctx(
         request, row=row, jobs=jobs, events=list(reversed(events))[:300], d=d, ac=ac,
         ad=(rep.dates.albums.get(set_id) if rep and rep.dates else None), cfg=CFG,
-        rescanning=set_id in RESCANS,
-        live=True, page="albums"))
+        rescanning=set_id in RESCANS, resume_line=resume_line, fb_raw=FBSTORE.snapshot().get(set_id), excl=FBSTORE.exclusion(set_id),
+        fb_writable=bool(FBSTORE.path), live=True, page="albums"))
 
 
 @app.get("/integrity", response_class=HTMLResponse)
@@ -574,6 +587,23 @@ def album_ignore(request: Request, set_id: str, photo_id: str = Form(...), reaso
     return RedirectResponse(f"{CFG['base']}/album/{quote(set_id)}#disk-check", status_code=303)
 
 
+@app.post("/album/{set_id}/exclude")
+def album_exclude(request: Request, set_id: str, n: str = Form("0"), reason: str = Form("")):
+    """Items of the album on Facebook you do not want (videos...): taken off the expected count."""
+    if not same_origin(request):
+        raise HTTPException(403, "cross-site request refused")
+    n = n.strip() or "0"
+    if not n.isdigit() or int(n) > 100000:
+        raise HTTPException(400, "invalid number")
+    try:
+        FBSTORE.set_excluded(set_id, int(n), reason or "videos")
+    except OSError as e:
+        raise HTTPException(500, str(e))
+    _rebuild_soon()
+    from urllib.parse import quote
+    return RedirectResponse(f"{CFG['base']}/album/{quote(set_id)}", status_code=303)
+
+
 MAX_PAGE_BYTES = 80 * 1024 * 1024
 
 
@@ -605,7 +635,7 @@ def facebook_page(request: Request, done: str = "", error: str = ""):
         summaries[name]["no_order"] = no_order
     return templates.TemplateResponse(request, "facebook.html", ctx(
         request, pages=dict(sorted(pages.items())), summaries=summaries, done=done, error=error,
-        fb_writable=bool(FBSTORE.path), page="facebook"))
+        fb_writable=bool(FBSTORE.path), excluded=dict(FBSTORE.excluded), page="facebook"))
 
 
 @app.post("/facebook/import")
