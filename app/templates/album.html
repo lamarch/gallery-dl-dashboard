@@ -37,6 +37,13 @@
   </dl>
   {% for i in ac.issues %}
   <div class="alert {{ i.severity }}">{{ i.text }}
+    {% if i.kind == 'split' %}<details><summary>Merge them into one folder</summary>
+      <p class="small">Not needed for gallery-dl, fix_order.py or Immich albums. Merging moves the photos: Immich sees them as new
+        (faces and favorites set on them are lost). Stop gallery-dl first (<code>docker compose stop fb-dl</code>).</p>
+      <p class="small">Preview (moves nothing):</p><pre class="cmd">{{ merge_cmd(row.set_id, False, ac.folders) }}</pre>{{ hostnote() }}
+      <p class="small">Merge (never overwrites a file):</p><pre class="cmd">{{ merge_cmd(row.set_id, True, ac.folders) }}</pre>
+      <p class="small">Then in Immich: rescan the library and Remove offline files.</p>
+    </details>{% endif %}
     {% if i.entries %}<details><summary>{{ i.entries|length }} file(s)</summary><div class="thumbs">{% for e in i.entries[:60] %}{{ thumb(e, base) }}{% if e.result and e.result.problem %}<div class="small">{{ e.result.problem }}</div>{% endif %}{% endfor %}</div></details>{% endif %}
   </div>
   {% endfor %}

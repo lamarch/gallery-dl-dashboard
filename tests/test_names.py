@@ -276,3 +276,17 @@ def test_live_pages(tmp_path, monkeypatch):
     m = importlib.reload(m)
     with TestClient(m.app) as c:
         assert "data-live" not in c.get("/").text
+
+
+def test_merge_command(tmp_path, monkeypatch):
+    for k, v in {"DATA_DIR": str(tmp_path), "INTEGRITY": "0", "LOG_FILE": str(tmp_path / "x.log")}.items():
+        monkeypatch.setenv(k, v)
+    import importlib
+    import shlex
+    import app.main as m
+    m = importlib.reload(m)
+    cmd = m.merge_cmd("a.1", False, ["Acc/Appel vocal (a.1)", "Acc/Trip 2019 (a.1)"])
+    assert shlex.split(cmd)[-2:] == ["--set", "a.1"] and "--write" not in cmd
+    monkeypatch.setattr(m.FBSTORE, "titles", lambda: {"a.1": "Trip 2019"})
+    cmd = m.merge_cmd("a.1", True, ["Acc/Appel vocal (a.1)", "Acc/Trip 2019 (a.1)"])
+    assert shlex.split(cmd)[-4:] == ["a.1", "--into", "Trip 2019 (a.1)", "--write"]

@@ -129,6 +129,7 @@ tests/                pytest suite, fake-log generator, demo builder
 tools/seed_archive.py fill a gallery-dl download archive from files already on disk
 tools/apply_albumprops.py write .albumprops (override_name) from album-names.tsv
 tools/delete_immich_albums.py deletes given Immich albums by ID (photos kept), dry run by default
+tools/merge_split_album.py moves an album split over several folders into one (dry run by default, never overwrites)
 tools/fix_order.py    sets mtime + EXIF date of each photo in album order (needs exiftool)
 deploy/               example compose.yml and gallery-dl.conf
 ```

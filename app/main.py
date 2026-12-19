@@ -259,6 +259,27 @@ def fixorder_cmd(folders: list, dry: bool) -> str:
 
 
 templates.env.filters.update(dt=fmt_dt, bytes=fmt_bytes, dur=fmt_dur, n=fmt_int, ago=ago)
+
+
+def merge_cmd(set_id: str, write: bool, folders=()) -> str:
+    """Ready-to-paste merge_split_album.py command for one album (dry run unless
+    writing). When one folder carries the imported Facebook title, that is the
+    one gallery-dl writes into now: keep it (--into)."""
+    import re
+    import shlex
+    args = ["python3", f"{CFG['host_tools'].rstrip('/')}/merge_split_album.py",
+            "--root", host_path(""), "--set", set_id]
+    fb = (FBSTORE.titles().get(set_id) or "").strip().casefold()
+    if fb:
+        names = [os.path.basename(f) for f in folders]
+        hits = [n for n in names if re.sub(r"\s*\([^()]+\)\s*$", "", n).strip().casefold() == fb]
+        if len(hits) == 1:
+            args += ["--into", hits[0]]
+    if write:
+        args.append("--write")
+    return " ".join(shlex.quote(a) for a in args)
+
+
 def albumprops_cmd(write: bool) -> str:
     """Ready-to-paste apply_albumprops.py command, run with the host's python3
     from the compose folder (dry run unless writing)."""
@@ -296,6 +317,7 @@ def album_title(set_id, fallback=None):
 
 
 templates.env.globals.update(host_downloads=CFG["host_downloads"], live_seconds=int(CFG["live_seconds"]))
+templates.env.globals.update(merge_cmd=merge_cmd)
 templates.env.globals.update(fixorder_cmd=fixorder_cmd, albumprops_cmd=albumprops_cmd,
                              static_url=static_url, album_title=album_title)
 templates.env.globals.update(base=CFG["base"], END_REASONS=END_REASONS, decode_exit=decode_exit,
