@@ -38,6 +38,8 @@ RE_NO_URL_RETRY = re.compile(
     r"^Failed to find photo download URL for (\S+?)\. Retrying in (\d+(?:\.\d+)?) seconds\.$")
 RE_NO_URL_SKIP = re.compile(r"^Failed to find photo download URL for (\S+?)\. Skipping\.$")
 RE_JUMP = re.compile(r"^Detected jump to the beginning of the set\. \((\S+) -> (\S+)\)$")
+# gallery-dl >= 1.32.22: only a "possible" jump, and by default ("loop": true) it keeps going
+RE_JUMP_POSSIBLE = re.compile(r"^Detected possible jump to the beginning of the set\. \((\S+) -> (\S+)\)$")
 RE_HTTP_RETRY = re.compile(r"^'(\d{3}) ([^']*)' for '([^']*)' \((\d+)/(\d+)\)$")
 RE_HTTP_FAIL = re.compile(r"^'(\d{3}) ([^']*)' for '([^']*)'$")
 RE_GENERIC_RETRY = re.compile(r"^(.*) \((\d+)/(\d+)\)$")
@@ -207,6 +209,7 @@ class Job:
     sleep_seconds: Counter = field(default_factory=Counter)   # by reason, in this pass
     last_ts: Optional[datetime] = None
     ended_at: Optional[datetime] = None   # end-of-album message (pass not closed yet)
+    jump_seen: Optional[datetime] = None  # gallery-dl >= 1.32.22 "possible jump" (may keep going)
 
     def span(self, now: Optional[datetime] = None):
         """(start, end, running): a running pass ends 'now'."""
@@ -357,6 +360,8 @@ class LogState:
         j.end = ts
         if reason is not None and j.end_reason == "running":
             j.end_reason = reason
+        if j.end_reason == "running" and j.jump_seen is not None:
+            j.end_reason = "jump"        # stopped at a possible jump ("loop": false)
         if j.end_reason == "running":
             j.end_reason = "unknown"
 
@@ -594,6 +599,14 @@ class LogState:
                 return True
             if msg.startswith("Detected a loop in the set"):
                 self._set_end("complete_loop", ts)
+                return True
+            m = RE_JUMP_POSSIBLE.match(msg)
+            if m:
+                if job is not None:
+                    job.jump_seen = ts
+                self._event(ts, "info", logger, "jump_possible",
+                            f"gallery-dl saw a possible jump to the beginning of the album "
+                            f"({m.group(1)} -> {m.group(2)})", None)
                 return True
             m = RE_JUMP.match(msg)
             if m:

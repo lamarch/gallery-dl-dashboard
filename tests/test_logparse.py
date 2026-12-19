@@ -170,3 +170,28 @@ def test_album_row_times():
     assert r.first_start == j1.start and r.last_end == j2.ended_at and not r.running
     assert r.time_pause == 7200
     assert abs(r.time_total - sum(j.durations()["total"] for j in st.jobs)) < 1e-6
+
+
+def test_possible_jump_gallery_dl_1_32_22():
+    """1.32.22 logs a *possible* jump and, by default, keeps going."""
+    from fakelog import FakeLog
+    from app.logparse import LogState
+    f = FakeLog()
+    f.session_start()
+    f.job_start("a.7", sleep_extractor=0)
+    f.photo("70001")
+    f.log("facebook", "info", "Detected possible jump to the beginning of the set. (70001 -> 99999)")
+    f.photo("99999")
+    f.end_chain()
+    f.job_start("a.8", sleep_extractor=0)                   # "loop": false: stops silently at the jump
+    f.photo("80001")
+    f.log("facebook", "info", "Detected possible jump to the beginning of the set. (80001 -> 99998)")
+    f.job_start("a.9", sleep_extractor=0)
+    st = LogState()
+    for line in f.text().splitlines():
+        st.feed_line(line)
+    jobs = {j.set_id: j for j in st.jobs}
+    assert jobs["a.7"].end_reason == "complete"             # kept going, reached the end
+    assert jobs["a.8"].end_reason == "jump"
+    assert [e.kind for e in st.events if e.kind.startswith("jump")] == ["jump_possible", "jump_possible"]
+    assert all(e.severity == "info" for e in st.events if e.kind == "jump_possible")
