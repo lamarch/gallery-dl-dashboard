@@ -8,7 +8,7 @@ from statistics import mean
 from typing import Optional
 
 from .albums import merge_albums, non_album_lines
-from .logparse import END_OK, END_REASONS, LogState, decode_exit
+from .logparse import END_OK, END_REASONS, LogState, album_chain, decode_exit
 
 STALL_GRACE = timedelta(minutes=3)      # after a scheduled sleep/wait should end
 STALL_ACTIVE = timedelta(minutes=5)     # without any scheduled sleep
@@ -44,6 +44,8 @@ class AlbumRow:
     fb_count: Optional[int] = None              # photos shown by Facebook (imported page)
     fb_approx: bool = False
     log_full: Optional[int] = None              # photos seen by the last pass that reached the end
+    resumed: bool = False                       # the last pass started mid-album ("&setextract")
+    resume_next: bool = False                   # albums.txt resumes it mid-album next time
     expected_ok: Optional[bool] = None          # Facebook = last full pass = on disk
     eta: object = None                          # Eta for the current / pending albums
     first_start: Optional[datetime] = None      # first pass in the log
@@ -123,13 +125,16 @@ def album_rows(state: LogState, albums: list, disk, current_set: Optional[str],
             r.downloaded = sum(1 for p in last.photos.values()
                                if p.status == "downloaded" or (p.status == "pending" and p.cdn_ok))
             r.skipped = c["skipped"]
+            r.resumed = last.resume_from is not None
         on_disk = d.media_ids if d else set()
         r.missing = sorted(pid for pid in missing if pid not in have and pid not in on_disk)
         r.failed = sorted(pid for pid in failed if pid not in have and pid not in on_disk)
         if d:
             r.disk_media, r.disk_bytes = d.media, d.bytes
         if jobs and jobs[-1].end_reason in END_OK:
-            r.log_full = len(jobs[-1].photos)
+            chain, from_start = album_chain(jobs)
+            if from_start:
+                r.log_full = len(chain)
         # compare only albums that were downloaded (done, or a pass in the log that
         # is over); pending / current ones just show the expected count
         if r.fb_count is not None and st not in ("current", "pending") and (jobs or d):
@@ -175,6 +180,7 @@ def album_rows(state: LogState, albums: list, disk, current_set: Optional[str],
     for a in albums:
         listed.add(a.set_id)
         rows.append(build(a.pos, a.set_id, a.done))
+        rows[-1].resume_next = bool(getattr(a, "resume", False)) and not a.done
     for set_id in jobs_by_set:
         if set_id not in listed:
             rows.append(build(None, set_id, None))
@@ -263,6 +269,7 @@ class Header:
     done: int = 0
     album_seen: int = 0
     album_disk: Optional[int] = None      # photos of the current album on disk (all passes)
+    album_resumed: bool = False           # this pass started mid-album ("&setextract")
     gallery_dl: Optional[str] = None      # gallery-dl version of the current/last start
     album_downloaded: int = 0
     album_skipped: int = 0
@@ -365,6 +372,7 @@ def header(state: LogState, albums: list, disk, now: Optional[datetime] = None,
             h.account = d.username or d.account_folder
             h.title = d.title or d.folder
         c = cur.counts()
+        h.album_resumed = cur.resume_from is not None
         h.album_seen = len(cur.photos)
         h.album_downloaded = sum(1 for p in cur.photos.values()
                                  if p.status == "downloaded" or (p.status == "pending" and p.cdn_ok))
@@ -457,16 +465,21 @@ def log_snapshot(state: LogState) -> dict:
     """Per album: what every pass in the log saw, for the disk check.
 
     photos: {photo_id: (best status over all passes, last seen as epoch)}
-    last_ids: photo IDs of the last pass, in order.
+    last_ids: photo IDs of the album as the passes saw it, in order (a pass
+      resumed mid-album continues the list of the passes before it)
+    last_from_start: whether last_ids starts at the beginning of the album
     """
     out: dict = {}
+    by_set: dict = {}
     for j in state.jobs:
         if not j.set_id:
             continue
-        a = out.setdefault(j.set_id, {"passes": 0, "photos": {}, "last_end": None, "last_ids": []})
+        by_set.setdefault(j.set_id, []).append(j)
+        a = out.setdefault(j.set_id, {"passes": 0, "photos": {}, "last_end": None, "last_ids": [],
+                                      "last_from_start": True, "last_resumed": False})
         a["passes"] += 1
         a["last_end"] = j.end_reason
-        a["last_ids"] = list(j.photos)
+        a["last_resumed"] = j.resume_from is not None
         for pid, p in j.photos.items():
             st = "downloaded" if (p.status == "pending" and p.cdn_ok) else p.status
             ts = p.last_ts.timestamp()
@@ -475,4 +488,6 @@ def log_snapshot(state: LogState) -> dict:
                 a["photos"][pid] = (st, max(ts, prev[1]) if prev else ts)
             else:
                 a["photos"][pid] = (prev[0], max(ts, prev[1]))
+    for sid, jobs in by_set.items():
+        out[sid]["last_ids"], out[sid]["last_from_start"] = album_chain(jobs)
     return out

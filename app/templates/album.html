@@ -151,7 +151,7 @@
       {% set sp = j.span(now) %}
       <td class="nowrap">{% if sp[2] %}<span class="st st-current">running</span>{% else %}{{ sp[1]|dt('%d/%m/%Y %H:%M:%S') }}{% endif %}</td>
       <td class="num">{{ du.total|dur }}</td><td class="num">{{ du.pause|dur }}</td><td class="num">{{ du.work|dur }}</td>
-      <td>{{ END_REASONS.get(j.end_reason, j.end_reason) }}</td>
+      <td>{{ END_REASONS.get(j.end_reason, j.end_reason) }}{% if j.resume_from is not none %}<div class="small muted">resumed from photo {{ j.resume_from or '?' }} (&amp;setextract)</div>{% endif %}</td>
       <td class="num">{{ j.photos|length }}</td><td class="num">{{ c['downloaded'] }}</td><td class="num">{{ c['skipped'] }}</td>
       <td class="num">{{ c['missing'] }}</td><td class="num">{{ j.waits_429 }}{% if j.waits_429 %} · {{ du.waits|dur }}{% endif %}</td><td class="num">{{ j.bytes|bytes }}</td>
       <td>{{ 'on' if j.archive else ('failed' if j.archive is sameas false else '–') }}</td>

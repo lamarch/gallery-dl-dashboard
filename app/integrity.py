@@ -827,7 +827,11 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
                                   f"stopped before downloading them"))
         if in_prog or a.log_end == "running":
             continue
-        if a.log_end in END_OK:
+        if a.log_end in END_OK and not L.get("last_from_start", True):
+            a.issues.append(Issue("info", "log_resumed",
+                                  "the last pass resumed mid-album (&setextract) and the start of the "
+                                  "album is not in the log: the photo list is checked from the disk only"))
+        elif a.log_end in END_OK:
             a.log_expected = len(L["last_ids"])
             extra = have - set(L["last_ids"])
             a.log_extra_on_disk = sorted(extra)

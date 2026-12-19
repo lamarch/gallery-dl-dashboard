@@ -211,3 +211,34 @@ def test_resumed_pass_counts_the_disk():
     assert h.gallery_dl == "1.32.21"
     etas, end, spp, _ = plan_queue(st, albums, disk, fb, now)
     assert abs((etas["a.1"].finish - now).total_seconds() - 5 * spp) < 1e-6    # 33 - 28 on disk
+
+
+def test_setextract_pass_is_seen_and_continues_the_album(tmp_path):
+    """A pass started from "...&setextract" is shown as resumed, and with the
+    pass before it gives the album's full list (for Expected and the disk check)."""
+    from app.albums import read_albums
+    from app.integrity import build_report  # noqa: F401  (import check)
+    from app.status import log_snapshot
+    f = FakeLog().session_start()
+    f.job_start("a.5", sleep_extractor=0)
+    for i in range(1, 6):
+        f.photo(f"5000{i}")                                 # photos 1-5, then stopped
+    f.session_start()
+    f.log("gallery-dl", "debug",
+          "Starting DownloadJob for 'https://www.facebook.com/photo/?fbid=50004&set=a.5&setextract'")
+    f._set, f._first = "a.5", True
+    for i in range(4, 9):
+        f.photo(f"5000{i}")                                 # resumed at photo 4: 4-8
+    f.end_chain()
+    st = st_of(f)
+    jobs = [j for j in st.jobs if j.set_id == "a.5"]
+    assert [j.resume_from for j in jobs] == [None, "50004"]
+    snap = log_snapshot(st)["a.5"]
+    assert snap["last_ids"] == [f"5000{i}" for i in range(1, 9)] and snap["last_from_start"]
+    p = tmp_path / "albums.txt"
+    p.write_text("https://www.facebook.com/photo/?fbid=50004&set=a.5&setextract\n")
+    albums, _ = read_albums(str(p))
+    assert albums[0].resume and albums[0].set_id == "a.5"
+    rows = album_rows(st, albums, None, None, fb={"a.5": (8, False)})
+    r = next(r for r in rows if r.set_id == "a.5")
+    assert r.resumed and r.log_full == 8 and r.resume_next

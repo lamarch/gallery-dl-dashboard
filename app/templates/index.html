@@ -37,7 +37,7 @@
         {% if r.title %}{% if r.account %}<bdi dir="auto" class="muted">{{ r.account }}</bdi> › {% endif %}<bdi dir="auto">{{ r.title }}</bdi>{% else %}<span class="muted">not on disk yet</span>{% endif %}
         {% if r.set_id %}</a>{% endif %}<div class="sid">{{ r.set_id or 'no set id' }} {{ fbset(r.set_id) }}</div></td>
       <td class="num">{{ r.passes }}</td>
-      <td>{{ r.end_label or '–' }}</td>
+      <td>{{ r.end_label or '–' }}{% if r.resumed %}<div class="small muted">resumed mid-album (&amp;setextract)</div>{% endif %}{% if r.resume_next %}<div class="small muted">albums.txt: next start resumes mid-album (&amp;setextract)</div>{% endif %}</td>
       <td class="num">{% if r.passes %}{{ r.downloaded|n }} / {{ [r.skipped, (r.disk_media or 0) - r.downloaded]|max|n }}{% else %}–{% endif %}</td>
       <td class="num">{% if r.missing %}<b class="t-bad">{{ r.missing|length }}</b>{% else %}0{% endif %}</td>
       <td class="num">{{ r.disk_media|n }}{% if r.fb_count %}{{ progress(r.disk_media or 0, r.fb_count, 'on disk / Facebook', 'mini' ~ (' bad' if r.expected_ok is sameas false else ' ok' if r.expected_ok else '')) }}{% endif %}</td>

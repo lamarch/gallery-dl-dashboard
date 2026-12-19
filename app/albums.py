@@ -20,6 +20,7 @@ class InputAlbum:
     set_id: Optional[str]
     url: str              # sanitized
     done: bool            # commented out by gallery-dl
+    resume: bool = False  # a "...&setextract" line: starts mid-album, from a photo
 
 
 def _looks_like_url(s: str) -> bool:
@@ -45,7 +46,8 @@ def read_albums(path: str) -> tuple[list[InputAlbum], Optional[str]]:
             s, done = inner, True
         if " #" in s or "\t#" in s:
             s = s.split(" #")[0].split("\t#")[0].strip()
-        out.append(InputAlbum(len(out) + 1, n, set_id_from_url(s), sanitize_url(s), done))
+        out.append(InputAlbum(len(out) + 1, n, set_id_from_url(s), sanitize_url(s), done,
+                              "setextract" in s))
     return out, None
 
 
@@ -67,9 +69,10 @@ def merge_albums(albums: list) -> list:
             continue
         m = out.get(a.set_id)
         if m is None:
-            out[a.set_id] = InputAlbum(a.pos, a.line, a.set_id, a.url, a.done)
+            out[a.set_id] = InputAlbum(a.pos, a.line, a.set_id, a.url, a.done, a.resume and not a.done)
         else:
             m.done = m.done and a.done
+            m.resume = m.resume or (a.resume and not a.done)
     return list(out.values())
 
 

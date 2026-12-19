@@ -119,6 +119,32 @@ def sanitize_url(url: str) -> str:
     return f"{parts.scheme}://{host}{parts.path}"
 
 
+def resume_point(url: str) -> Optional[str]:
+    """Photo ID a "...photo/?fbid=ID&set=...&setextract" URL resumes from."""
+    if "setextract" not in url:
+        return None
+    m = re.search(r"[?&]fbid=(\d+)", url)
+    return m.group(1) if m else ""
+
+
+def album_chain(jobs: list) -> tuple[list, bool]:
+    """Photo IDs of the album in order, as the passes in the log saw it, and
+    whether that list starts at the beginning of the album. A pass resumed
+    from a photo ("&setextract") continues the list of the passes before it,
+    from that photo on."""
+    ids: list = []
+    from_start = False
+    for j in jobs:
+        seen = list(j.photos)
+        if j.resume_from is None:
+            ids, from_start = seen, True
+        elif j.resume_from in ids:
+            ids = ids[:ids.index(j.resume_from)] + seen
+        else:
+            ids, from_start = ids + [p for p in seen if p not in ids], False
+    return ids, from_start
+
+
 def sanitize_text(text: str) -> str:
     return RE_URL.sub(lambda m: sanitize_url(m.group(0)), text)
 
@@ -210,6 +236,7 @@ class Job:
     last_ts: Optional[datetime] = None
     ended_at: Optional[datetime] = None   # end-of-album message (pass not closed yet)
     jump_seen: Optional[datetime] = None  # gallery-dl >= 1.32.22 "possible jump" (may keep going)
+    resume_from: Optional[str] = None     # photo ID of a "&setextract" URL: started mid-album
 
     def span(self, now: Optional[datetime] = None):
         """(start, end, running): a running pass ends 'now'."""
@@ -491,7 +518,7 @@ class LogState:
                 url = m.group(2)
                 j = Job(idx=len(self.jobs), session=self.session.idx,
                         url=sanitize_url(url), set_id=set_id_from_url(url),
-                        start=ts, jobtype=m.group(1))
+                        start=ts, jobtype=m.group(1), resume_from=resume_point(url))
                 self.jobs.append(j)
                 self.session.jobs.append(j)
                 self.activity = Activity("start", ts)
