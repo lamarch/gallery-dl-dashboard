@@ -2,8 +2,7 @@
 {% block title %}Sessions · fb-dl{% endblock %}
 {% block content %}
 <h2>Sessions <small class="muted">one per gallery-dl start</small></h2>
-{% set withv = sessions|selectattr('version')|list %}{% set last = withv|first if withv else none %}
-{% if last %}<p class="lead">gallery-dl <b>{{ last.version }}</b> at the last start.</p>{% endif %}
+
 <div class="tablewrap">
 <table>
   <thead><tr>

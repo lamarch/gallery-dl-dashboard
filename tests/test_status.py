@@ -186,3 +186,28 @@ def test_totals_count_each_album_once(tmp_path):
     assert h.lines_not_albums == 1
     rows = album_rows(st, albums, disk, None, fb=fb)
     assert [r.set_id for r in rows if r.pos] == ["a.1", "a.2"]     # one row per album
+
+
+def test_resumed_pass_counts_the_disk():
+    """A pass resumed mid-album (&setextract) only sees the rest: the header
+    and the time left must use what is on disk, like the albums table."""
+    from types import SimpleNamespace
+    from app.albums import InputAlbum
+    from app.status import plan_queue
+    f = FakeLog().session_start()
+    f.job_start("a.1", sleep_extractor=0)
+    for i in range(10):
+        f.photo(str(500 + i))                                # 10 new photos in this pass
+    st = st_of(f)
+    d = SimpleNamespace(media=28, title="T", folder="T (a.1)", username="U", account_folder="U",
+                        bytes=0, set_id="a.1", media_ids=set(), part=0, json=28, other=0)
+    disk = SimpleNamespace(albums={"a.1": d}, total_media=28, total_bytes=28_000, free_bytes=10**12,
+                           fs_bytes=2 * 10**12, taken=0)
+    albums = [InputAlbum(1, 1, "a.1", "u", False)]
+    fb = {"a.1": (33, False)}
+    now = st.last_ts
+    h = header(st, albums, disk, now=now, fb=fb)
+    assert h.album_seen == 10 and h.album_disk == 28 and h.album_expected == 33
+    assert h.gallery_dl == "1.32.21"
+    etas, end, spp, _ = plan_queue(st, albums, disk, fb, now)
+    assert abs((etas["a.1"].finish - now).total_seconds() - 5 * spp) < 1e-6    # 33 - 28 on disk

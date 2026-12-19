@@ -215,4 +215,6 @@ def test_sessions_page_shows_gallery_dl_version(tmp_path, monkeypatch):
     m = importlib.reload(m)
     from fastapi.testclient import TestClient
     with TestClient(m.app) as c:
-        assert "gallery-dl <b>1.32.21</b> at the last start" in c.get("/sessions").text
+        html = c.get("/sessions").text
+        assert "gallery-dl 1.32.21" in html                     # in the status line, on every page
+        assert "<td class=\"nowrap\">1.32.21</td>" in html     # and per start

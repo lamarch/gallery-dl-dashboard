@@ -232,7 +232,9 @@ def plan_queue(state: LogState, albums: list, disk, fb: Optional[dict], now: dat
         if act and act.reason == "extractor" and act.until and act.until > now:
             left = (act.until - now).total_seconds() + n * spp
         else:
-            left = max(n - len(job.photos), 0) * spp
+            # a pass that resumed mid-album ("&setextract") has not seen the photos already on disk
+            have = disk.albums[job.set_id].media if disk and job.set_id in disk.albums else 0
+            left = max(n - max(len(job.photos), have), 0) * spp
         t = now + timedelta(seconds=left)
         etas[job.set_id] = Eta(job.start, t, n, from_fb)
     for a in albums:
@@ -260,6 +262,8 @@ class Header:
     total: int = 0
     done: int = 0
     album_seen: int = 0
+    album_disk: Optional[int] = None      # photos of the current album on disk (all passes)
+    gallery_dl: Optional[str] = None      # gallery-dl version of the current/last start
     album_downloaded: int = 0
     album_skipped: int = 0
     album_missing: int = 0
@@ -347,6 +351,8 @@ def header(state: LogState, albums: list, disk, now: Optional[datetime] = None,
             h.detail = "the log has been quiet longer than any scheduled pause"
             h.since = state.last_ts
 
+    h.gallery_dl = next((x.version for x in reversed(state.sessions) if x.version), None)
+
     # ---- album ------------------------------------------------------------
     cur = job or (s.jobs[-1] if s.jobs else None)
     if cur is not None:
@@ -355,6 +361,7 @@ def header(state: LogState, albums: list, disk, now: Optional[datetime] = None,
             h.album_expected = fb[cur.set_id][0]
         d = disk.albums.get(cur.set_id) if disk and cur.set_id else None
         if d:
+            h.album_disk = d.media
             h.account = d.username or d.account_folder
             h.title = d.title or d.folder
         c = cur.counts()

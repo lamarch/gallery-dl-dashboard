@@ -23,7 +23,7 @@
   <table class="albums">
     <thead><tr>
       <th>#</th><th>Status</th><th>Account › Album</th><th class="num">Passes</th><th>Last pass</th>
-      <th class="num" title="in the last pass: downloaded / already had">Log new/had</th>
+      <th class="num" title="new: downloaded by the last pass · had: already there before it (seen by that pass, or on disk from earlier passes)">New / had</th>
       <th class="num">Missing</th><th class="num">On disk</th><th class="num" title="photos shown by Facebook (imported albums page); red = differs from the disk or the last complete pass">Expected</th><th class="num">Size</th>
       <th>Started</th><th>Ended</th><th class="num" title="time spent downloading, all passes (1 h pauses and 429 waits excluded); hover for the total">Time</th>
       <th>Disk check</th><th>Flags</th>
@@ -38,7 +38,7 @@
         {% if r.set_id %}</a>{% endif %}<div class="sid">{{ r.set_id or 'no set id' }} {{ fbset(r.set_id) }}</div></td>
       <td class="num">{{ r.passes }}</td>
       <td>{{ r.end_label or '–' }}</td>
-      <td class="num">{% if r.passes %}{{ r.downloaded|n }} / {{ r.skipped|n }}{% else %}–{% endif %}</td>
+      <td class="num">{% if r.passes %}{{ r.downloaded|n }} / {{ [r.skipped, (r.disk_media or 0) - r.downloaded]|max|n }}{% else %}–{% endif %}</td>
       <td class="num">{% if r.missing %}<b class="t-bad">{{ r.missing|length }}</b>{% else %}0{% endif %}</td>
       <td class="num">{{ r.disk_media|n }}{% if r.fb_count %}{{ progress(r.disk_media or 0, r.fb_count, 'on disk / Facebook', 'mini' ~ (' bad' if r.expected_ok is sameas false else ' ok' if r.expected_ok else '')) }}{% endif %}</td>
       <td class="num">{% if r.fb_count is not none %}<span class="{{ 't-ok' if r.expected_ok else 't-bad' if r.expected_ok is sameas false else '' }}" title="Facebook: {{ r.fb_count }}{% if r.log_full is not none %} · last complete pass: {{ r.log_full }}{% endif %} · on disk: {{ r.disk_media if r.disk_media is not none else 0 }}">{{ '~' if r.fb_approx }}{{ r.fb_count|n }}{% if r.expected_ok is sameas false %} ≠{% endif %}</span>{% else %}–{% endif %}</td>

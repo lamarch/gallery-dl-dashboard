@@ -13,15 +13,18 @@
     {% if not full and h.problems_24h %}<a class="t-bad" href="{{ base }}/events?sev=bad">{{ h.problems_24h }} new problem{{ 's' if h.problems_24h > 1 }}</a>{% endif %}
     {% if not full and h.space_warning %}<span class="t-bad">disk may be too small</span>{% endif %}
     <span class="spacer"></span>
+    {% if h.gallery_dl %}<span class="muted small">gallery-dl {{ h.gallery_dl }}</span>{% endif %}
     <span class="muted small">last log line <span data-ago="{{ (h.last_line.timestamp()*1000)|int if h.last_line else '' }}">{{ h.last_line|ago(now) }}</span></span>
   </div>
   {% if full %}
   <div class="stats">
     <div>
       <div class="k">This album</div>
-      <div class="v">{{ h.album_seen|n }}{% if h.album_expected %}<small> / {{ h.album_expected|n }}</small>{% endif %} <small>photos</small></div>
-      {% if h.album_expected %}{{ progress(h.album_seen, h.album_expected, 'this album') }}{% endif %}
-      <div class="s">{{ h.album_downloaded|n }} new, {{ h.album_skipped|n }} already had{% if h.album_missing %}, <span class="t-bad">{{ h.album_missing }} missing</span>{% endif %} · {{ h.album_bytes|bytes }}</div>
+      {% set have = h.album_disk if h.album_disk is not none else h.album_seen %}
+      <div class="v">{{ have|n }}{% if h.album_expected %}<small> / {{ h.album_expected|n }}</small>{% endif %} <small>photos on disk</small></div>
+      {% if h.album_expected %}{{ progress(have, h.album_expected, 'this album on disk') }}{% endif %}
+      {% set had = [h.album_skipped, have - h.album_downloaded]|max %}
+      <div class="s">{{ h.album_downloaded|n }} new in this pass, {{ had|n }} already had{% if h.album_missing %}, <span class="t-bad">{{ h.album_missing }} missing</span>{% endif %} · {{ h.album_bytes|bytes }}</div>
       {% if h.album_errors or h.album_retries %}<div class="s">{% if h.album_errors %}<span class="t-bad">{{ h.album_errors }} error(s)</span>{% else %}no errors{% endif %}, {{ h.album_retries }} retries</div>{% endif %}
       {% if h.album_eta_at %}<div class="s">done around {{ h.album_eta_at|dt('%H:%M') }} (<span data-until="{{ (h.album_eta_at.timestamp()*1000)|int }}">{{ h.album_eta_seconds|dur }}</span>)</div>{% endif %}
     </div>
