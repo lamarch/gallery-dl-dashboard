@@ -154,7 +154,7 @@ SCANNER = IntegrityScanner(CFG["downloads_root"], _cache_path, CFG["archive_file
                            log_snapshot=_locked_log_snapshot,
                            fix_tz=_tz(CFG["fix_tz"], timezone.utc), fix_tz_name=CFG["fix_tz"],
                            fix_step=CFG["fix_step"], ignored=IGNORES.snapshot,
-                           fb_counts=FBSTORE.counts)
+                           fb_counts=FBSTORE.counts, unwanted=FBSTORE.unwanted)
 
 
 IMMICH = ImmichWatcher(CFG["immich_url"], CFG["immich_key_file"], CFG["immich_every"])

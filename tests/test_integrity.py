@@ -434,3 +434,31 @@ def test_ignored_photo_is_not_reported_from_the_log(tmp_path):
     s.rebuild()
     kinds = [i.kind for i in s.report.albums["a.71"].issues]
     assert "log_skipped_missing" not in kinds
+
+
+def test_unwanted_videos_at_the_end(tmp_path):
+    """Videos at the end of an album: the last photo points to the first video
+    (not on disk) and the last pass was stopped on it. Once you say the album
+    has N items you do not want, those end items are not missing any more."""
+    from app.status import log_snapshot
+    L = Lib(str(tmp_path / "fb"))
+    ids = ["7201", "7202", "7203", "7299"]                    # 7299: the first video
+    L.chain("A", "Videos", "a.72", ids, skip=("7299",))
+    st = _log_state(lambda f: [f.job_start("a.72", sleep_extractor=0), f.photo("7201"), f.photo("7202"),
+                               f.photo("7203"), f.page("7299"), f.no_url_retry("7299", 900),
+                               f.session_start()])                 # stopped while stuck on it
+    unwanted = {}
+    s = ig.IntegrityScanner(L.root, None, None, max_mbps=1000, log_snapshot=lambda: log_snapshot(st),
+                            fb_counts=lambda: {"a.72": (5 - unwanted.get("a.72", (0, ""))[0], False)},
+                            unwanted=lambda: unwanted)
+    s.scan_once()
+    a = s.report.albums["a.72"]
+    assert a.missing_ids == ["7299"] and a.verdict == "problems"
+    unwanted["a.72"] = (2, "videos")                           # Facebook shows 5: 3 photos + 2 videos
+    s.rebuild()
+    a = s.report.albums["a.72"]
+    assert a.missing_ids == [] and a.missing_estimate == 0
+    assert a.ignored_missing == {"7299": "not wanted (videos)"}
+    inc = [i for i in a.issues if i.kind == "log_incomplete"]
+    assert inc and inc[0].severity == "info"
+    assert a.verdict != "problems"

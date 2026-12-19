@@ -162,7 +162,10 @@ def album_rows(state: LogState, albums: list, disk, current_set: Optional[str],
         if jobs and jobs[-1].end_reason == "jump":
             r.flags.append(("warn", "ended by the 'jump' heuristic: compare the count with Facebook"))
         if st == "done" and jobs and jobs[-1].end_reason not in END_OK | {"jump"}:
-            r.flags.append(("warn", f"marked done in albums.txt, but last pass: {r.end_label}"))
+            if r.expected_ok:
+                r.flags.append(("info", f"last pass: {r.end_label}, but every expected photo is on disk"))
+            else:
+                r.flags.append(("warn", f"marked done in albums.txt, but last pass: {r.end_label}"))
         if d and downloaded_ids:
             lost = downloaded_ids - on_disk
             if lost and st != "current":

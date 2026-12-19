@@ -59,6 +59,12 @@ class FbStore:
         return {k: (max(0, v["count"] - ex.get(k, 0)), bool(v.get("approximate")))
                 for k, v in snap.items() if v.get("count") is not None}
 
+    def unwanted(self) -> dict:
+        """{set_id: (n, reason)}: items you do not want, for the disk check."""
+        with self.lock:
+            self._load()
+            return {k: (int(v.get("n") or 0), v.get("reason") or "") for k, v in self.excluded.items()}
+
     def exclusion(self, set_id: str) -> Optional[dict]:
         with self.lock:
             self._load()

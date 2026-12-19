@@ -501,6 +501,8 @@ class AlbumCheck:
     listed_at: Optional[float] = None     # when this album's files were listed
     missing_why: dict = field(default_factory=dict)     # photo_id -> [reasons]
     missing_pos: dict = field(default_factory=dict)     # photo_id -> expected position (num)
+    tail_missing: list = field(default_factory=list)    # missing after the last photo on disk (videos...)
+    unwanted_auto: dict = field(default_factory=dict)   # photo_id -> reason: tail items you said you do not want
     ignored_missing: dict = field(default_factory=dict) # photo_id -> reason given by the user
     # what the gallery-dl log says about this album
     log_passes: int = 0
@@ -604,12 +606,21 @@ def read_archive(path: Optional[str]):
     return keys, None
 
 
+def _set_unwanted(a, unwanted):
+    """Up to N items missing at the end of the album count as the ones you
+    said you do not want on Facebook (videos at the end...)."""
+    n, reason = (unwanted or {}).get(a.set_id, (0, ""))
+    if n and not a.unwanted_auto:
+        a.unwanted_auto = {p: f"not wanted ({reason or 'see the album page'})"
+                           for p in list(dict.fromkeys(a.tail_missing))[:n]}
+
+
 def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: list[FileEntry],
                  archive: Optional[set], archive_error: Optional[str],
                  current_set: Optional[str], started: float, now: float,
                  log: Optional[dict] = None, present_now=None,
                  album_started: Optional[dict] = None, ignored: Optional[dict] = None,
-                 fb: Optional[dict] = None) -> Report:
+                 fb: Optional[dict] = None, unwanted: Optional[dict] = None) -> Report:
     """`log`: {set_id: {"passes", "last_end", "last_ids", "photos": {id: (status, ts)}}}
     as built by status.log_snapshot(). `started` is when the files were listed:
     photos the log saw after that cannot be on the list yet and are ignored."""
@@ -725,6 +736,7 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
             for m, nid in missing:
                 why = a.missing_why.setdefault(nid, [])
                 if m.num and a.max_num and m.num == a.max_num:
+                    a.tail_missing.append(nid)
                     why.append(f"the last photo on disk (position {m.num}) says it comes next: "
                                f"either a photo is missing at the END of the album, or Facebook's "
                                f"'next' wraps to a photo outside the album")
@@ -793,6 +805,13 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
         if in_prog:
             a.in_progress = True
         cutoff = (album_started or {}).get(sid, started)
+        # items after the last photo on disk, in the order gallery-dl walked them
+        chain = L.get("last_ids") or []
+        on = [i for i, p in enumerate(chain) if p in have]
+        for p in chain[(on[-1] + 1) if on else len(chain):]:
+            if p not in have and p not in a.tail_missing:
+                a.tail_missing.append(p)
+        _set_unwanted(a, unwanted)
         for pid, (st, ts) in L["photos"].items():
             if pid in have or ts > cutoff - 60:
                 continue
@@ -808,7 +827,7 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
                  "pending": "gallery-dl reached it but the pass stopped before downloading it",
                  }.get(st, f"log status: {st}"))
         by_st = defaultdict(list)
-        ign_here = (ignored or {}).get(sid, {})
+        ign_here = {**(ignored or {}).get(sid, {}), **a.unwanted_auto}
         for pid, st in a.log_not_on_disk:
             if pid not in ign_here:                 # photos you ignored are not reported again
                 by_st[st].append(pid)
@@ -854,7 +873,9 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
     ignored = ignored or {}
     for a in rep.albums.values():
         known = list(dict.fromkeys(a.missing_ids + [pid for pid, _ in a.log_not_on_disk]))
-        ign = ignored.get(a.set_id, {})
+        if not a.unwanted_auto:
+            _set_unwanted(a, unwanted)
+        ign = {**ignored.get(a.set_id, {}), **a.unwanted_auto}
         a.ignored_missing = {pid: ign[pid] for pid in known if pid in ign}
         known = [pid for pid in known if pid not in ign]
         a.missing_ids = known
@@ -865,8 +886,10 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
             gaps = [n for s, b in a.num_gaps for n in range(s, b + 1) if n not in ign_pos]
             a.num_gaps = _ranges(gaps)
         if a.ignored_missing:
+            n_auto = sum(1 for p in a.ignored_missing if p in a.unwanted_auto)
             a.issues.append(Issue("info", "ignored",
-                                  f"{len(a.ignored_missing)} missing photo(s) ignored by you"))
+                                  f"{len(a.ignored_missing)} missing item(s) ignored"
+                                  + (f" ({n_auto} at the end of the album, as not wanted)" if n_auto else "")))
         if not known and a.chain == "broken":
             a.chain = "ok (ignored breaks)"
         gap_count = sum(b - s + 1 for s, b in a.num_gaps)
@@ -903,6 +926,12 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
             a.issues.append(Issue("info", "fb_count",
                                   f"{-diff} more photo(s) on disk than Facebook shows "
                                   f"(deleted on Facebook since the download?)"))
+        if diff == 0 and not approx:
+            # stopped before the end, but nothing is missing: only worth a note
+            for i in a.issues:
+                if i.kind == "log_incomplete":
+                    i.severity = "info"
+                    i.text += ", but every photo Facebook shows (minus the ones you do not want) is on disk"
 
     # ---- orphans --------------------------------------------------------------
     for e in json_only:
@@ -938,7 +967,7 @@ class IntegrityScanner:
                  max_mbps: float = 40.0, rescan_every: float = 900.0,
                  current_set=lambda: None, clock=time.time, log_snapshot=None,
                  rebuild_every: float = 60.0, fix_tz=None, fix_tz_name: str = "UTC",
-                 fix_step: float = 1.0, ignored=None, fb_counts=None):
+                 fix_step: float = 1.0, ignored=None, fb_counts=None, unwanted=None):
         self.root = root
         self.cache = Cache(cache_path)
         self.archive_path = archive_path
@@ -953,6 +982,7 @@ class IntegrityScanner:
         self.fix_step = fix_step
         self.ignored = ignored            # callable -> {set_id: {photo_id: reason}}
         self.fb_counts = fb_counts        # callable -> {set_id: (count, approximate)}
+        self.unwanted = unwanted          # callable -> {set_id: (n, reason)}
         self._last_lists = None
         self._album_started: dict = {}   # set_id -> time of its last re-check
         self._dir_mtimes: dict = {}      # album folder -> mtime_ns when it was listed
@@ -1226,7 +1256,8 @@ class IntegrityScanner:
                            self.current_set(), started, self.clock(), log,
                            present_now=self.present_now, album_started=dict(self._album_started),
                            ignored=self.ignored() if self.ignored else None,
-                           fb=self.fb_counts() if self.fb_counts else None)
+                           fb=self.fb_counts() if self.fb_counts else None,
+                           unwanted=self.unwanted() if self.unwanted else None)
         rep.partial = partial
         from .dates import build_dates
         from datetime import timezone as _tz
