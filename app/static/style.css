@@ -83,7 +83,10 @@ header.live.state-ratelimit { box-shadow: inset 4px 0 var(--warn); }
 .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-th { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
+/* header row kept at the top of the screen while the table scrolls by (app.js) */
+th { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; position: relative; z-index: 1;
+  background: var(--panel); }
+thead.pinned th { box-shadow: 0 1px 0 var(--line), 0 2px 4px rgba(0,0,0,.06); }
 tbody tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.name { min-width: 220px; max-width: 420px; overflow-wrap: anywhere; }

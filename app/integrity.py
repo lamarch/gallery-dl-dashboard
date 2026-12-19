@@ -650,7 +650,14 @@ def build_report(entries: list[FileEntry], json_only: list[FileEntry], other: li
         a.title = next((m.title for m in metas if m.title), None)
         a.username = next((m.username for m in metas if m.username), None)
         if len(a.folders) > 1:
-            a.issues.append(Issue("warn", "split", f"album spread over {len(a.folders)} folders"))
+            per = {}
+            for e in es:
+                per[e.folder] = per.get(e.folder, 0) + 1
+            where = ", ".join(f"“{os.path.basename(f)}” ({per[f]})" for f in a.folders)
+            a.issues.append(Issue("warn", "split",
+                                  f"photos split over {len(a.folders)} folders: {where}. Usually the title changed "
+                                  f"between two passes; all photos are counted. Give the album a custom name "
+                                  f"(Names tab) so every folder ends up in the same Immich album"))
 
         # ---- files -------------------------------------------------------------
         for e in es:

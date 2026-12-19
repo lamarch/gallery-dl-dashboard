@@ -108,3 +108,30 @@
     box.appendChild(btn);
   });
 } catch (e) { if (window.console) console.error("fb-dl:", e); } })();
+
+// Table header rows stay at the top of the screen while their table scrolls by.
+// (CSS sticky cannot: the frame scrolls sideways, which makes it the sticky container.)
+(function () { try {
+  "use strict";
+  var heads = [];
+  function collect() {
+    heads = Array.prototype.slice.call(document.querySelectorAll(".tablewrap > table > thead"));
+  }
+  var queued = false;
+  function place() {
+    queued = false;
+    heads.forEach(function (th) {
+      var wrap = th.closest(".tablewrap"), r = wrap.getBoundingClientRect(), h = th.offsetHeight;
+      var off = Math.max(0, Math.min(-r.top, r.height - h * 2));
+      th.style.transform = off > 0 ? "translateY(" + off + "px)" : "";
+      th.classList.toggle("pinned", off > 0);
+    });
+  }
+  function soon() { if (!queued) { queued = true; requestAnimationFrame(place); } }
+  collect();
+  if (heads.length) {
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    place();
+  }
+} catch (e) { if (window.console) console.error("fb-dl:", e); } })();
